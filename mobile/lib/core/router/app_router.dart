@@ -1,0 +1,111 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:taqm_mobile/features/auth/presentation/auth_screen.dart';
+import 'package:taqm_mobile/features/closet/presentation/closet_screen.dart';
+import 'package:taqm_mobile/features/diary/presentation/diary_stats_screen.dart';
+import 'package:taqm_mobile/features/planner/presentation/week_planner_screen.dart';
+import 'package:taqm_mobile/features/profile/presentation/atelier_profile_screen.dart';
+import 'package:taqm_mobile/features/stylist/presentation/stylist_screen.dart';
+import 'package:taqm_mobile/l10n/app_localizations.dart';
+import 'package:taqm_mobile/providers/app_providers.dart';
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final auth = ref.watch(authProvider);
+
+  return GoRouter(
+    initialLocation: '/closet',
+    redirect: (context, state) {
+      if (!auth.initialized) return null;
+      final onAuth = state.matchedLocation == '/auth';
+      if (!auth.canEnterApp && !onAuth) return '/auth';
+      if (auth.canEnterApp && onAuth) return '/closet';
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: '/auth',
+        builder: (_, _) => const AuthScreen(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            _AtelierShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/closet', builder: (_, _) => const ClosetScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/stylist', builder: (_, _) => const StylistScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/diary', builder: (_, _) => const DiaryStatsScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/planner', builder: (_, _) => const WeekPlannerScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/profile', builder: (_, _) => const AtelierProfileScreen()),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+});
+
+class _AtelierShell extends StatelessWidget {
+  final StatefulNavigationShell navigationShell;
+
+  const _AtelierShell({required this.navigationShell});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: (idx) => navigationShell.goBranch(
+          idx,
+          initialLocation: idx == navigationShell.currentIndex,
+        ),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.checkroom_outlined),
+            selectedIcon: const Icon(Icons.checkroom_rounded),
+            label: l10n.navCloset,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.auto_awesome_outlined),
+            selectedIcon: const Icon(Icons.auto_awesome_rounded),
+            label: l10n.navStylist,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.menu_book_outlined),
+            selectedIcon: const Icon(Icons.menu_book_rounded),
+            label: l10n.navDiary,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.calendar_view_week_outlined),
+            selectedIcon: const Icon(Icons.calendar_view_week_rounded),
+            label: l10n.navPlanner,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.design_services_outlined),
+            selectedIcon: const Icon(Icons.design_services_rounded),
+            label: l10n.navProfile,
+          ),
+        ],
+      ),
+    );
+  }
+}

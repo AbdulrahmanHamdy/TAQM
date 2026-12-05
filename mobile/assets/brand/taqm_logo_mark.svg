@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192" role="img" aria-label="TAQM Compact Mark (48px optimized)">
+  <!-- Simplified high-legibility mark for 48px icons & running-stitch app headers -->
+  <rect x="8" y="8" width="176" height="176" rx="44" fill="#163621"/>
+  <!-- Running Stitch Border -->
+  <rect x="18" y="18" width="156" height="156" rx="36" fill="none" stroke="#7B9F63" stroke-width="3" stroke-dasharray="10 7"/>
+  <!-- Hanger Crest -->
+  <path d="M 96 42 C 96 31 86 27 80 31 C 76 34 77 39 81 40" fill="none" stroke="#F6F0E0" stroke-width="7" stroke-linecap="round"/>
+  <path d="M 96 48 L 40 78 C 36 80 38 86 43 86 L 149 86 C 154 86 156 80 152 78 Z" fill="none" stroke="#F6F0E0" stroke-width="7" stroke-linejoin="round"/>
+  <!-- Stitched Arabic "طقم" Monogram -->
+  <path d="M 118 92 L 118 124 C 128 114 148 112 148 126 C 148 136 138 140 124 140 L 66 140 C 56 140 50 132 52 122 C 54 114 64 112 72 118 L 72 140 L 54 154" fill="none" stroke="#F6F0E0" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="90" cy="106" r="5" fill="#7B9F63"/>
+  <circle cx="104" cy="106" r="5" fill="#7B9F63"/>
+  <!-- Running Stitch Thread Connecting Letters -->
+  <path d="M 48 156 Q 96 146 144 152" fill="none" stroke="#7B9F63" stroke-width="4" stroke-dasharray="8 6" stroke-linecap="round"/>
+</svg>

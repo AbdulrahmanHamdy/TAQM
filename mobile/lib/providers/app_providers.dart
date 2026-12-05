@@ -1,0 +1,341 @@
+import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:taqm_mobile/core/constants/app_config.dart';
+import 'package:taqm_mobile/core/theme/taqm_theme.dart';
+import 'package:taqm_mobile/data/local/app_database.dart';
+import 'package:taqm_mobile/data/models/taqm_models.dart';
+import 'package:taqm_mobile/data/remote/api_client.dart';
+import 'package:taqm_mobile/data/remote/weather_service.dart';
+import 'package:taqm_mobile/data/services/background_removal_service.dart';
+import 'package:taqm_mobile/data/services/sync_service.dart';
+
+final databaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final tokenStorageProvider = Provider<TokenStorage>((ref) => TokenStorage());
+
+final apiClientProvider = Provider<TaqmApiClient>((ref) {
+  return TaqmApiClient(tokens: ref.watch(tokenStorageProvider));
+});
+
+final weatherServiceProvider = Provider<WeatherService>((ref) => WeatherService());
+final backgroundRemovalProvider = Provider<BackgroundRemovalService>((ref) => BackgroundRemovalService());
+
+final syncServiceProvider = Provider<SyncService>((ref) {
+  return SyncService(
+    db: ref.watch(databaseProvider),
+    api: ref.watch(apiClientProvider),
+    tokens: ref.watch(tokenStorageProvider),
+  );
+});
+
+final garmentsStreamProvider = StreamProvider<List<GarmentModel>>((ref) {
+  return ref.watch(databaseProvider).watchGarments();
+});
+
+final outfitsStreamProvider = StreamProvider<List<OutfitModel>>((ref) {
+  return ref.watch(databaseProvider).watchOutfits();
+});
+
+final wearLogsStreamProvider = StreamProvider<List<WearLogModel>>((ref) {
+  return ref.watch(databaseProvider).watchWearLogs();
+});
+
+final pendingMutationsCountProvider = StreamProvider<int>((ref) {
+  return ref.watch(databaseProvider).watchPendingMutationCount();
+});
+
+final adaptiveAccentProvider = Provider<Color?>((ref) {
+  final garments = ref.watch(garmentsStreamProvider).value;
+  if (garments == null || garments.isEmpty) return null;
+  return TaqmTheme.computeAdaptiveAccent(garments.map((g) => g.primaryColorHex).toList());
+});
+
+final isOnlineProvider = StreamProvider<bool>((ref) async* {
+  final connectivity = Connectivity();
+  final initial = await connectivity.checkConnectivity();
+  yield initial.any((r) => r != ConnectivityResult.none);
+  await for (final results in connectivity.onConnectivityChanged) {
+    yield results.any((r) => r != ConnectivityResult.none);
+  }
+});
+
+class AppPreferencesState {
+  final Locale locale;
+  final ThemeMode themeMode;
+  final CityPreset city;
+
+  const AppPreferencesState({
+    required this.locale,
+    required this.themeMode,
+    required this.city,
+  });
+
+  AppPreferencesState copyWith({
+    Locale? locale,
+    ThemeMode? themeMode,
+    CityPreset? city,
+  }) =>
+      AppPreferencesState(
+        locale: locale ?? this.locale,
+        themeMode: themeMode ?? this.themeMode,
+        city: city ?? this.city,
+      );
+}
+
+class AppPreferencesNotifier extends Notifier<AppPreferencesState> {
+  static const _langKey = 'taqm_lang';
+  static const _themeKey = 'taqm_theme';
+  static const _cityKey = 'taqm_city_en';
+
+  @override
+  AppPreferencesState build() {
+    _loadFromPrefs();
+    return AppPreferencesState(
+      locale: const Locale('ar'),
+      themeMode: ThemeMode.system,
+      city: WeatherService.presets.first,
+    );
+  }
+
+  Future<void> _loadFromPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    final lang = prefs.getString(_langKey) ?? 'ar';
+    final themeStr = prefs.getString(_themeKey) ?? 'system';
+    final cityEn = prefs.getString(_cityKey) ?? 'Cairo';
+
+    final theme = switch (themeStr) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+    final city = WeatherService.presets.firstWhere(
+      (c) => c.nameEn == cityEn,
+      orElse: () => WeatherService.presets.first,
+    );
+    state = AppPreferencesState(locale: Locale(lang), themeMode: theme, city: city);
+  }
+
+  Future<void> setLocale(Locale locale) async {
+    state = state.copyWith(locale: locale);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_langKey, locale.languageCode);
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    state = state.copyWith(themeMode: mode);
+    final prefs = await SharedPreferences.getInstance();
+    final val = switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      _ => 'system',
+    };
+    await prefs.setString(_themeKey, val);
+  }
+
+  Future<void> setCity(CityPreset city) async {
+    state = state.copyWith(city: city);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_cityKey, city.nameEn);
+  }
+}
+
+final preferencesProvider =
+    NotifierProvider<AppPreferencesNotifier, AppPreferencesState>(AppPreferencesNotifier.new);
+
+class AuthSessionState {
+  final bool initialized;
+  final bool isAuthenticated;
+  final bool isOfflineGuest;
+  final String? email;
+  final String? displayName;
+  final bool isBusy;
+  final String? error;
+
+  const AuthSessionState({
+    this.initialized = false,
+    this.isAuthenticated = false,
+    this.isOfflineGuest = false,
+    this.email,
+    this.displayName,
+    this.isBusy = false,
+    this.error,
+  });
+
+  bool get canEnterApp => isAuthenticated || isOfflineGuest;
+
+  AuthSessionState copyWith({
+    bool? initialized,
+    bool? isAuthenticated,
+    bool? isOfflineGuest,
+    String? email,
+    String? displayName,
+    bool? isBusy,
+    String? error,
+  }) =>
+      AuthSessionState(
+        initialized: initialized ?? this.initialized,
+        isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+        isOfflineGuest: isOfflineGuest ?? this.isOfflineGuest,
+        email: email ?? this.email,
+        displayName: displayName ?? this.displayName,
+        isBusy: isBusy ?? this.isBusy,
+        error: error,
+      );
+}
+
+class AuthNotifier extends Notifier<AuthSessionState> {
+  static const _offlineKey = 'taqm_offline_guest';
+
+  @override
+  AuthSessionState build() {
+    _restoreSession();
+    return const AuthSessionState();
+  }
+
+  Future<void> _restoreSession() async {
+    final tokens = ref.read(tokenStorageProvider);
+    final access = await tokens.getAccessToken();
+    final email = await tokens.getEmail();
+    final name = await tokens.getDisplayName();
+    final prefs = await SharedPreferences.getInstance();
+    final guest = prefs.getBool(_offlineKey) ?? false;
+
+    state = AuthSessionState(
+      initialized: true,
+      isAuthenticated: access != null && access.isNotEmpty,
+      isOfflineGuest: guest,
+      email: email,
+      displayName: name,
+    );
+
+    if (state.isAuthenticated) {
+      unawaited(ref.read(syncServiceProvider).syncNow().catchError((_) => 0));
+    }
+  }
+
+  Future<void> enterOfflineGuest() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_offlineKey, true);
+    state = state.copyWith(initialized: true, isOfflineGuest: true, error: null);
+  }
+
+  Future<bool> login(String email, String password) async {
+    state = state.copyWith(isBusy: true, error: null);
+    try {
+      final data = await ref.read(apiClientProvider).login(email: email, password: password);
+      await _applyAuthPayload(data);
+      return true;
+    } catch (e) {
+      state = state.copyWith(isBusy: false, error: '$e');
+      return false;
+    }
+  }
+
+  Future<bool> register(String email, String password, String displayName) async {
+    state = state.copyWith(isBusy: true, error: null);
+    try {
+      final lang = ref.read(preferencesProvider).locale.languageCode;
+      final data = await ref.read(apiClientProvider).register(
+            email: email,
+            password: password,
+            displayName: displayName,
+            language: lang,
+          );
+      await _applyAuthPayload(data);
+      return true;
+    } catch (e) {
+      state = state.copyWith(isBusy: false, error: '$e');
+      return false;
+    }
+  }
+
+  Future<bool> signInWithGoogle() async {
+    state = state.copyWith(isBusy: true, error: null);
+    try {
+      await GoogleSignIn.instance.initialize(
+        serverClientId: AppConfig.googleServerClientId.isNotEmpty
+            ? AppConfig.googleServerClientId
+            : null,
+      );
+      final account = await GoogleSignIn.instance.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        state = state.copyWith(
+          isBusy: false,
+          error: 'Google ID token was not returned. Configure serverClientId.',
+        );
+        return false;
+      }
+      final lang = ref.read(preferencesProvider).locale.languageCode;
+      final data = await ref.read(apiClientProvider).googleSignIn(
+            idToken: idToken,
+            language: lang,
+          );
+      await _applyAuthPayload(data);
+      return true;
+    } catch (e) {
+      state = state.copyWith(isBusy: false, error: '$e');
+      return false;
+    }
+  }
+
+  Future<void> _applyAuthPayload(Map<String, dynamic> data) async {
+    final user = data['user'] as Map<String, dynamic>;
+    final tokens = ref.read(tokenStorageProvider);
+    await tokens.saveSession(
+      accessToken: data['accessToken'] as String,
+      refreshToken: data['refreshToken'] as String,
+      email: user['email'] as String,
+      displayName: user['displayName'] as String,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_offlineKey, false);
+
+    state = AuthSessionState(
+      initialized: true,
+      isAuthenticated: true,
+      isOfflineGuest: false,
+      email: user['email'] as String,
+      displayName: user['displayName'] as String,
+    );
+
+    unawaited(ref.read(syncServiceProvider).syncNow().catchError((_) => 0));
+  }
+
+  Future<void> logout() async {
+    await ref.read(tokenStorageProvider).clear();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_offlineKey, false);
+    state = const AuthSessionState(initialized: true);
+  }
+
+  Future<bool> deleteAccount() async {
+    state = state.copyWith(isBusy: true, error: null);
+    try {
+      if (state.isAuthenticated) {
+        await ref.read(apiClientProvider).deleteAccount();
+      }
+      await ref.read(databaseProvider).clearAllLocalData();
+      await logout();
+      return true;
+    } catch (e) {
+      state = state.copyWith(isBusy: false, error: '$e');
+      return false;
+    }
+  }
+}
+
+final authProvider = NotifierProvider<AuthNotifier, AuthSessionState>(AuthNotifier.new);
+
+final weatherForecastProvider = FutureProvider<List<DailyForecast>>((ref) async {
+  final city = ref.watch(preferencesProvider.select((p) => p.city));
+  return ref.read(weatherServiceProvider).fetchSevenDayForecast(city.lat, city.lon);
+});

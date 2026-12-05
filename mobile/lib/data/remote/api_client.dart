@@ -1,0 +1,275 @@
+import 'dart:io';
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:taqm_mobile/core/constants/app_config.dart';
+import 'package:taqm_mobile/data/models/taqm_models.dart';
+
+class ApiException implements Exception {
+  final String message;
+  final int? statusCode;
+  final String? errorCode;
+
+  ApiException(this.message, {this.statusCode, this.errorCode});
+
+  @override
+  String toString() => message;
+}
+
+class TokenStorage {
+  final FlutterSecureStorage _secure;
+  static const _accessKey = 'taqm_access_token';
+  static const _refreshKey = 'taqm_refresh_token';
+  static const _emailKey = 'taqm_user_email';
+  static const _nameKey = 'taqm_user_name';
+
+  TokenStorage([FlutterSecureStorage? secure])
+      : _secure = secure ?? const FlutterSecureStorage();
+
+  Future<String?> getAccessToken() => _secure.read(key: _accessKey);
+  Future<String?> getRefreshToken() => _secure.read(key: _refreshKey);
+  Future<String?> getEmail() => _secure.read(key: _emailKey);
+  Future<String?> getDisplayName() => _secure.read(key: _nameKey);
+
+  Future<void> saveSession({
+    required String accessToken,
+    required String refreshToken,
+    required String email,
+    required String displayName,
+  }) async {
+    await _secure.write(key: _accessKey, value: accessToken);
+    await _secure.write(key: _refreshKey, value: refreshToken);
+    await _secure.write(key: _emailKey, value: email);
+    await _secure.write(key: _nameKey, value: displayName);
+  }
+
+  Future<void> clear() => _secure.deleteAll();
+}
+
+class TaqmApiClient {
+  final Dio dio;
+  final TokenStorage tokens;
+  bool _isRefreshing = false;
+
+  TaqmApiClient({required this.tokens, Dio? customDio})
+      : dio = customDio ??
+            Dio(
+              BaseOptions(
+                baseUrl: AppConfig.apiBaseUrl,
+                connectTimeout: const Duration(seconds: 15),
+                receiveTimeout: const Duration(seconds: 45),
+                sendTimeout: const Duration(seconds: 30),
+                headers: {'Accept': 'application/json'},
+              ),
+            ) {
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          final token = await tokens.getAccessToken();
+          if (token != null && token.isNotEmpty) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          handler.next(options);
+        },
+        onError: (err, handler) async {
+          if (err.response?.statusCode == 401 &&
+              !_isRefreshing &&
+              !err.requestOptions.path.contains('/auth/refresh') &&
+              !err.requestOptions.path.contains('/auth/login')) {
+            final refresh = await tokens.getRefreshToken();
+            if (refresh != null && refresh.isNotEmpty) {
+              _isRefreshing = true;
+              try {
+                final resp = await dio.post<Map<String, dynamic>>(
+                  '/auth/refresh',
+                  data: {'refreshToken': refresh},
+                );
+                final data = resp.data!;
+                final user = data['user'] as Map<String, dynamic>;
+                await tokens.saveSession(
+                  accessToken: data['accessToken'] as String,
+                  refreshToken: data['refreshToken'] as String,
+                  email: user['email'] as String,
+                  displayName: user['displayName'] as String,
+                );
+                err.requestOptions.headers['Authorization'] =
+                    'Bearer ${data['accessToken']}';
+                final cloned = await dio.fetch(err.requestOptions);
+                _isRefreshing = false;
+                return handler.resolve(cloned);
+              } catch (_) {
+                _isRefreshing = false;
+                await tokens.clear();
+              }
+            }
+          }
+          handler.next(err);
+        },
+      ),
+    );
+  }
+
+  ApiException _mapError(DioException e) {
+    final data = e.response?.data;
+    if (data is Map<String, dynamic>) {
+      final detail = data['detail'] as String? ?? data['title'] as String?;
+      if (detail != null && detail.isNotEmpty) {
+        return ApiException(
+          detail,
+          statusCode: e.response?.statusCode,
+          errorCode: data['title'] as String?,
+        );
+      }
+    }
+    return ApiException(
+      e.message ?? 'Network error',
+      statusCode: e.response?.statusCode,
+    );
+  }
+
+  Future<Map<String, dynamic>> register({
+    required String email,
+    required String password,
+    required String displayName,
+    required String language,
+  }) async {
+    try {
+      final resp = await dio.post<Map<String, dynamic>>(
+        '/auth/register',
+        data: {
+          'email': email,
+          'password': password,
+          'displayName': displayName,
+          'preferredLanguage': language,
+        },
+      );
+      return resp.data!;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> login({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final resp = await dio.post<Map<String, dynamic>>(
+        '/auth/login',
+        data: {'email': email, 'password': password},
+      );
+      return resp.data!;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> googleSignIn({
+    required String idToken,
+    required String language,
+  }) async {
+    try {
+      final resp = await dio.post<Map<String, dynamic>>(
+        '/auth/google',
+        data: {'idToken': idToken, 'preferredLanguage': language},
+      );
+      return resp.data!;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<void> deleteAccount() async {
+    try {
+      await dio.delete('/auth/account');
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<({String imageUrl, String thumbnailUrl, String sha256})> uploadGarmentImage(
+    File imageFile,
+  ) async {
+    try {
+      final form = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          imageFile.path,
+          filename: imageFile.uri.pathSegments.last,
+        ),
+      });
+      final resp = await dio.post<Map<String, dynamic>>('/garments/upload', data: form);
+      final data = resp.data!;
+      return (
+        imageUrl: data['imageUrl'] as String,
+        thumbnailUrl: (data['thumbnailUrl'] as String?) ?? '',
+        sha256: (data['sha256'] as String?) ?? '',
+      );
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<GarmentAnalysisResult> analyzeGarmentImage(File imageFile) async {
+    try {
+      final form = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          imageFile.path,
+          filename: imageFile.uri.pathSegments.last,
+        ),
+      });
+      final resp = await dio.post<Map<String, dynamic>>('/garments/analyze', data: form);
+      return GarmentAnalysisResult.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<List<({String name, List<String> itemIds, String reason})>> generateOutfits({
+    required String occasion,
+    String? weatherSummary,
+    double? temperatureC,
+    String? preferences,
+    required String language,
+  }) async {
+    try {
+      final resp = await dio.post<Map<String, dynamic>>(
+        '/outfits/generate',
+        data: {
+          'occasion': occasion,
+          'weatherSummary': weatherSummary,
+          'temperatureC': temperatureC,
+          'preferences': preferences,
+          'language': language,
+        },
+      );
+      final list = (resp.data?['outfits'] as List<dynamic>? ?? []);
+      return list.map((raw) {
+        final m = raw as Map<String, dynamic>;
+        return (
+          name: m['name'] as String? ?? 'طقم',
+          itemIds: (m['itemIds'] as List<dynamic>? ?? []).map((e) => '$e').toList(),
+          reason: m['reason'] as String? ?? '',
+        );
+      }).toList();
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> sync({
+    DateTime? lastSyncedAtUtc,
+    required List<Map<String, dynamic>> mutations,
+  }) async {
+    try {
+      final resp = await dio.post<Map<String, dynamic>>(
+        '/sync',
+        data: {
+          'lastSyncedAtUtc': lastSyncedAtUtc?.toIso8601String(),
+          'mutations': mutations,
+        },
+      );
+      return resp.data!;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+}
