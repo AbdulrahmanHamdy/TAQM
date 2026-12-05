@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920" role="img" aria-label="TAQM Splash Screen">
+  <defs>
+    <radialGradient id="splashBg" cx="50%" cy="42%" r="68%">
+      <stop offset="0%" stop-color="#1E462B"/>
+      <stop offset="60%" stop-color="#15351F"/>
+      <stop offset="100%" stop-color="#0B1E11"/>
+    </radialGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#splashBg)"/>
+  <!-- Subtle Drafting Pattern Grid Lines -->
+  <g stroke="#295637" stroke-width="1.5" stroke-dasharray="10 14" opacity="0.55">
+    <line x1="120" y1="0" x2="120" y2="1920"/>
+    <line x1="960" y1="0" x2="960" y2="1920"/>
+    <line x1="0" y1="320" x2="1080" y2="320"/>
+    <line x1="0" y1="1600" x2="1080" y2="1600"/>
+  </g>
+  <!-- Center Crest Anchor (composite reference) -->
+  <g transform="translate(260, 560) scale(0.546)">
+    <rect x="32" y="32" width="960" height="960" rx="220" fill="#163621" stroke="#7B9F63" stroke-width="6" stroke-dasharray="22 14"/>
+  </g>
+  <text x="540" y="1280" text-anchor="middle" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="42" fill="#F6F0E0" font-weight="600">كل قطعة ليها طقمها</text>
+  <text x="540" y="1340" text-anchor="middle" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="24" letter-spacing="8" fill="#7B9F63">YOUR WARDROBE, CURATED</text>
+</svg>
