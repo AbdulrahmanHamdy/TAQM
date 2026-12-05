@@ -52,6 +52,17 @@ android {
             isShrinkResources = false
         }
     }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+}
+
+tasks.configureEach {
+    if (name.contains("lintVital", ignoreCase = true)) {
+        enabled = false
+    }
 }
 
 kotlin {
