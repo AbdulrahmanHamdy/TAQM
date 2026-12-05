@@ -62,8 +62,28 @@ jobs:
           TAQM_API_BASE_URL: ${{ secrets.TAQM_API_BASE_URL || 'https://taqm.runasp.net/api/v1' }}
           TAQM_GOOGLE_SERVER_CLIENT_ID: ${{ secrets.TAQM_GOOGLE_SERVER_CLIENT_ID || '' }}
         run: |
-          flutter build apk --release --dart-define=TAQM_API_BASE_URL="$TAQM_API_BASE_URL" --dart-define=TAQM_GOOGLE_SERVER_CLIENT_ID="$TAQM_GOOGLE_SERVER_CLIENT_ID"
-          flutter build appbundle --release --dart-define=TAQM_API_BASE_URL="$TAQM_API_BASE_URL" --dart-define=TAQM_GOOGLE_SERVER_CLIENT_ID="$TAQM_GOOGLE_SERVER_CLIENT_ID"
+          set -o pipefail
+          if ! flutter build apk --release \
+            --dart-define=TAQM_API_BASE_URL="$TAQM_API_BASE_URL" \
+            --dart-define=TAQM_GOOGLE_SERVER_CLIENT_ID="$TAQM_GOOGLE_SERVER_CLIENT_ID" \
+            > /tmp/apk_build.log 2>&1; then
+            tail -n 35 /tmp/apk_build.log
+            ERR_MSG=$(tail -n 20 /tmp/apk_build.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error title=APK Build Failed::$ERR_MSG"
+            exit 1
+          fi
+          tail -n 15 /tmp/apk_build.log
+
+          if ! flutter build appbundle --release \
+            --dart-define=TAQM_API_BASE_URL="$TAQM_API_BASE_URL" \
+            --dart-define=TAQM_GOOGLE_SERVER_CLIENT_ID="$TAQM_GOOGLE_SERVER_CLIENT_ID" \
+            > /tmp/aab_build.log 2>&1; then
+            tail -n 35 /tmp/aab_build.log
+            ERR_MSG=$(tail -n 20 /tmp/aab_build.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error title=AAB Build Failed::$ERR_MSG"
+            exit 1
+          fi
+          tail -n 15 /tmp/aab_build.log
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
