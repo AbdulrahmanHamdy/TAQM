@@ -1,9 +1,18 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:taqm_mobile/core/theme/taqm_theme.dart';
+import 'package:taqm_mobile/core/widgets/flat_lay_outfit_view.dart';
 import 'package:taqm_mobile/core/widgets/garment_image.dart';
 import 'package:taqm_mobile/core/widgets/tailor_widgets.dart';
 import 'package:taqm_mobile/data/models/taqm_models.dart';
+import 'package:taqm_mobile/features/closet/presentation/garment_detail_screen.dart';
 import 'package:taqm_mobile/l10n/app_localizations.dart';
 import 'package:taqm_mobile/providers/app_providers.dart';
 import 'package:uuid/uuid.dart';
@@ -18,10 +27,11 @@ class OutfitCanvasScreen extends ConsumerStatefulWidget {
 }
 
 class _OutfitCanvasScreenState extends ConsumerState<OutfitCanvasScreen> {
+  final _flatLayExportKey = GlobalKey();
   late TextEditingController _nameCtrl;
   late List<OutfitItemPlacement> _items;
   String? _selectedItemId;
-  bool _showMannequin = true;
+  bool _isSharing = false;
 
   @override
   void initState() {
@@ -36,12 +46,19 @@ class _OutfitCanvasScreenState extends ConsumerState<OutfitCanvasScreen> {
     super.dispose();
   }
 
+  void _recalculateLayout() {
+    setState(() {
+      _items = FlatLayLayoutCalculator.recalculatePlacements(_items);
+    });
+  }
+
   Future<void> _swapItem(OutfitItemPlacement target) async {
     final l10n = AppLocalizations.of(context);
     final closet = ref.read(garmentsStreamProvider).value ?? const [];
     final cat = GarmentCategory.fromInt(target.slotType);
-    final alternatives = closet.where((g) => g.category == cat).toList();
-    final pool = alternatives.isNotEmpty ? alternatives : closet;
+    final compatible = closet.where((g) => g.category == cat && g.id != target.garmentId).toList();
+    final sameCat = closet.where((g) => g.category == cat).toList();
+    final pool = compatible.isNotEmpty ? compatible : (sameCat.isNotEmpty ? sameCat : closet);
 
     final chosen = await showModalBottomSheet<GarmentModel>(
       context: context,
@@ -50,7 +67,7 @@ class _OutfitCanvasScreenState extends ConsumerState<OutfitCanvasScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: Text(l10n.swapPiece, style: Theme.of(context).textTheme.titleMedium),
             ),
             Flexible(
@@ -60,7 +77,7 @@ class _OutfitCanvasScreenState extends ConsumerState<OutfitCanvasScreen> {
                 itemBuilder: (context, idx) {
                   final g = pool[idx];
                   return ListTile(
-                    leading: SizedBox(width: 44, height: 44, child: GarmentImage(garment: g)),
+                    leading: SizedBox(width: 48, height: 48, child: GarmentImage(garment: g)),
                     title: Text(g.name),
                     subtitle: Text('${g.primaryColor} • ${g.subType}'),
                     onTap: () => Navigator.pop(ctx, g),
@@ -75,10 +92,47 @@ class _OutfitCanvasScreenState extends ConsumerState<OutfitCanvasScreen> {
 
     if (chosen != null) {
       setState(() {
-        _items = _items
+        final updated = _items
             .map((it) => it.id == target.id ? it.copyWith(garmentId: chosen.id, garment: chosen) : it)
             .toList();
+        _items = FlatLayLayoutCalculator.recalculatePlacements(updated);
       });
+    }
+  }
+
+  Future<void> _shareFlatLay() async {
+    if (_isSharing) return;
+    setState(() {
+      _isSharing = true;
+      _selectedItemId = null; // Hide selection highlight before capturing clean export
+    });
+
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final boundary = _flatLayExportKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
+
+      final image = await boundary.toImage(pixelRatio: 2.5);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+
+      final tempDir = await getTemporaryDirectory();
+      final outPath = p.join(tempDir.path, 'taqm_flatlay_${DateTime.now().millisecondsSinceEpoch}.png');
+      final file = File(outPath);
+      await file.writeAsBytes(byteData.buffer.asUint8List(), flush: true);
+
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(outPath)],
+          text: _nameCtrl.text.trim().isEmpty ? 'TAQM (طقم)' : _nameCtrl.text.trim(),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      if (mounted) setState(() => _isSharing = false);
     }
   }
 
@@ -131,17 +185,28 @@ class _OutfitCanvasScreenState extends ConsumerState<OutfitCanvasScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final cs = Theme.of(context).colorScheme;
     final selected = _items.where((e) => e.id == _selectedItemId).firstOrNull;
+    final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.canvasTitle),
         actions: [
           IconButton(
-            tooltip: l10n.mannequinToggle,
-            icon: Icon(_showMannequin ? Icons.accessibility_new_rounded : Icons.grid_off_rounded),
-            onPressed: () => setState(() => _showMannequin = !_showMannequin),
+            tooltip: l10n.recalculateLayout,
+            icon: const Icon(Icons.auto_fix_high_outlined),
+            onPressed: _recalculateLayout,
+          ),
+          IconButton(
+            tooltip: l10n.shareOutfit,
+            icon: _isSharing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.ios_share_rounded),
+            onPressed: _isSharing ? null : _shareFlatLay,
           ),
           IconButton(
             tooltip: l10n.saveOutfit,
@@ -153,7 +218,7 @@ class _OutfitCanvasScreenState extends ConsumerState<OutfitCanvasScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -166,129 +231,123 @@ class _OutfitCanvasScreenState extends ConsumerState<OutfitCanvasScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  l10n.canvasHint,
+                  l10n.flatLayHint,
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
               ],
             ),
           ),
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final w = constraints.maxWidth;
-                final h = constraints.maxHeight;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: PaperPatternCard(
-                    showStitchBorder: true,
-                    padding: EdgeInsets.zero,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        if (_showMannequin)
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: _MannequinSilhouettePainter(
-                                color: cs.outline.withValues(alpha: 0.35),
-                              ),
-                            ),
-                          ),
-                        for (final item in _items)
-                          if (item.garment != null)
-                            Positioned(
-                              left: (item.positionX * w).clamp(8.0, w - 120),
-                              top: (item.positionY * h).clamp(8.0, h - 120),
-                              child: GestureDetector(
-                                onTap: () => setState(() => _selectedItemId = item.id),
-                                onDoubleTap: () => _swapItem(item),
-                                onPanUpdate: (details) {
-                                  setState(() {
-                                    _selectedItemId = item.id;
-                                    final nx = (item.positionX + details.delta.dx / w).clamp(0.02, 0.72);
-                                    final ny = (item.positionY + details.delta.dy / h).clamp(0.02, 0.74);
-                                    _items = _items
-                                        .map((e) => e.id == item.id
-                                            ? e.copyWith(positionX: nx, positionY: ny)
-                                            : e)
-                                        .toList();
-                                  });
-                                },
-                                child: Transform.rotate(
-                                  angle: item.rotationDeg * 3.14159 / 180,
-                                  child: Transform.scale(
-                                    scale: item.scale,
-                                    child: Container(
-                                      width: 112,
-                                      height: 112,
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        color: cs.surface.withValues(alpha: 0.72),
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
-                                          color: _selectedItemId == item.id
-                                              ? cs.primary
-                                              : cs.outline.withValues(alpha: 0.5),
-                                          width: _selectedItemId == item.id ? 2 : 1,
-                                        ),
-                                      ),
-                                      child: GarmentImage(garment: item.garment!),
-                                    ),
-                                  ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: RepaintBoundary(
+                key: _flatLayExportKey,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Stack(
+                    children: [
+                      FlatLayOutfitView(
+                        items: _items,
+                        selectedItemId: _selectedItemId,
+                        interactive: true,
+                        height: constraints.maxHeight,
+                        onSelectItem: (item) => setState(() => _selectedItemId = item.id),
+                        onDoubleTapItem: _swapItem,
+                        onDragItem: (item, deltaNorm) {
+                          setState(() {
+                            _selectedItemId = item.id;
+                            final nx = (item.positionX + deltaNorm.dx).clamp(0.02, 0.78);
+                            final ny = (item.positionY + deltaNorm.dy).clamp(0.02, 0.80);
+                            _items = _items
+                                .map((e) => e.id == item.id
+                                    ? e.copyWith(positionX: nx, positionY: ny)
+                                    : e)
+                                .toList();
+                          });
+                        },
+                      ),
+                      PositionedDirectional(
+                        bottom: 10,
+                        end: 14,
+                        child: IgnorePointer(
+                          child: Text(
+                            'TAQM • طقم',
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                  color: cs.onSurfaceVariant.withValues(alpha: 0.55),
+                                  letterSpacing: 1.1,
                                 ),
-                              ),
-                            ),
-                      ],
-                    ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                );
-              },
+                ),
+              ),
             ),
           ),
-          if (selected != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _swapItem(selected),
-                    icon: const Icon(Icons.swap_horiz_rounded),
-                    label: Text(l10n.swapPiece),
-                  ),
-                  IconButton(
-                    tooltip: 'Scale Down',
-                    icon: const Icon(Icons.zoom_out_rounded),
-                    onPressed: () => setState(() {
-                      _items = _items
-                          .map((e) => e.id == selected.id
-                              ? e.copyWith(scale: (e.scale - 0.1).clamp(0.6, 1.8))
-                              : e)
-                          .toList();
-                    }),
-                  ),
-                  IconButton(
-                    tooltip: 'Scale Up',
-                    icon: const Icon(Icons.zoom_in_rounded),
-                    onPressed: () => setState(() {
-                      _items = _items
-                          .map((e) => e.id == selected.id
-                              ? e.copyWith(scale: (e.scale + 0.1).clamp(0.6, 1.8))
-                              : e)
-                          .toList();
-                    }),
-                  ),
-                  IconButton(
-                    tooltip: 'Rotate',
-                    icon: const Icon(Icons.rotate_right_rounded),
-                    onPressed: () => setState(() {
-                      _items = _items
-                          .map((e) => e.id == selected.id
-                              ? e.copyWith(rotationDeg: (e.rotationDeg + 6) % 360)
-                              : e)
-                          .toList();
-                    }),
-                  ),
-                ],
+          if (selected != null && selected.garment != null)
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: cs.outlineVariant),
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => GarmentDetailScreen(garmentId: selected.garmentId),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.info_outline_rounded, size: 18),
+                      label: Text(l10n.viewItemDetails),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _swapItem(selected),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                      label: Text(l10n.swapPiece),
+                    ),
+                    IconButton(
+                      tooltip: 'Scale Down',
+                      icon: const Icon(Icons.zoom_out_rounded, size: 20),
+                      onPressed: () => setState(() {
+                        _items = _items
+                            .map((e) => e.id == selected.id
+                                ? e.copyWith(scale: (e.scale - 0.1).clamp(0.6, 1.6))
+                                : e)
+                            .toList();
+                      }),
+                    ),
+                    IconButton(
+                      tooltip: 'Scale Up',
+                      icon: const Icon(Icons.zoom_in_rounded, size: 20),
+                      onPressed: () => setState(() {
+                        _items = _items
+                            .map((e) => e.id == selected.id
+                                ? e.copyWith(scale: (e.scale + 0.1).clamp(0.6, 1.6))
+                                : e)
+                            .toList();
+                      }),
+                    ),
+                    IconButton(
+                      tooltip: 'Rotate',
+                      icon: Icon(Icons.rotate_right_rounded, size: 20, color: TaqmColors.softBlueAccent),
+                      onPressed: () => setState(() {
+                        _items = _items
+                            .map((e) => e.id == selected.id
+                                ? e.copyWith(rotationDeg: (e.rotationDeg + 6) % 360)
+                                : e)
+                            .toList();
+                      }),
+                    ),
+                  ],
+                ),
               ),
             ),
           SafeArea(
@@ -320,36 +379,4 @@ class _OutfitCanvasScreenState extends ConsumerState<OutfitCanvasScreen> {
       ),
     );
   }
-}
-
-class _MannequinSilhouettePainter extends CustomPainter {
-  final Color color;
-  _MannequinSilhouettePainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6;
-
-    final cx = size.width / 2;
-    // Neck & dressmaker's form torso + center plumb line
-    final path = Path()
-      ..moveTo(cx - 18, size.height * 0.12)
-      ..lineTo(cx + 18, size.height * 0.12)
-      ..lineTo(cx + 76, size.height * 0.22)
-      ..lineTo(cx + 52, size.height * 0.44)
-      ..lineTo(cx + 68, size.height * 0.72)
-      ..lineTo(cx - 68, size.height * 0.72)
-      ..lineTo(cx - 52, size.height * 0.44)
-      ..lineTo(cx - 76, size.height * 0.22)
-      ..close();
-
-    canvas.drawPath(path, paint);
-    canvas.drawLine(Offset(cx, size.height * 0.08), Offset(cx, size.height * 0.88), paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _MannequinSilhouettePainter old) => old.color != color;
 }

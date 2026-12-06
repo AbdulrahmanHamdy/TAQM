@@ -21,7 +21,10 @@ class Garments extends Table {
   IntColumn get formality => integer().withDefault(const Constant(3))();
   TextColumn get styleTagsJson => text().withDefault(const Constant('[]'))();
   TextColumn get localImagePath => text().nullable()();
+  TextColumn get originalImagePath => text().nullable()();
   TextColumn get remoteImageUrl => text().withDefault(const Constant(''))();
+  TextColumn get originalImageUrl => text().nullable()();
+  TextColumn get processedImageUrl => text().nullable()();
   TextColumn get thumbnailUrl => text().nullable()();
   RealColumn get purchasePrice => real().nullable()();
   TextColumn get currency => text().withDefault(const Constant('EGP'))();
@@ -105,7 +108,19 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(garments, garments.originalImagePath);
+            await m.addColumn(garments, garments.originalImageUrl);
+            await m.addColumn(garments, garments.processedImageUrl);
+          }
+        },
+      );
 
   static LazyDatabase _openConnection() {
     return LazyDatabase(() async {
@@ -146,7 +161,10 @@ class AppDatabase extends _$AppDatabase {
           formality: Value(model.formality),
           styleTagsJson: Value(jsonEncode(model.styleTags)),
           localImagePath: Value(model.localImagePath),
+          originalImagePath: Value(model.originalImagePath),
           remoteImageUrl: Value(model.remoteImageUrl),
+          originalImageUrl: Value(model.originalImageUrl),
+          processedImageUrl: Value(model.processedImageUrl),
           thumbnailUrl: Value(model.thumbnailUrl),
           purchasePrice: Value(model.purchasePrice),
           currency: Value(model.currency),
@@ -420,7 +438,10 @@ class AppDatabase extends _$AppDatabase {
         formality: r.formality,
         styleTags: GarmentModel.decodeList(r.styleTagsJson),
         localImagePath: r.localImagePath,
+        originalImagePath: r.originalImagePath,
         remoteImageUrl: r.remoteImageUrl,
+        originalImageUrl: r.originalImageUrl,
+        processedImageUrl: r.processedImageUrl,
         thumbnailUrl: r.thumbnailUrl,
         purchasePrice: r.purchasePrice,
         currency: r.currency,

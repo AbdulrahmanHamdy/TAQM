@@ -1,8 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:taqm_mobile/core/widgets/garment_image.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:taqm_mobile/core/theme/taqm_theme.dart';
+import 'package:taqm_mobile/core/widgets/flat_lay_outfit_view.dart';
 import 'package:taqm_mobile/core/widgets/tailor_widgets.dart';
 import 'package:taqm_mobile/data/models/taqm_models.dart';
+import 'package:taqm_mobile/features/closet/presentation/garment_detail_screen.dart';
 import 'package:taqm_mobile/features/stylist/presentation/outfit_canvas_screen.dart';
 import 'package:taqm_mobile/l10n/app_localizations.dart';
 import 'package:taqm_mobile/providers/app_providers.dart';
@@ -64,7 +66,6 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
 
       List<OutfitModel> built = [];
       if (auth.isAuthenticated && online) {
-        // Ensure latest local garments are synced so server knows their IDs.
         await ref.read(syncServiceProvider).syncNow().catchError((_) => 0);
         final rawOutfits = await ref.read(apiClientProvider).generateOutfits(
               occasion: occasion,
@@ -77,7 +78,7 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
         for (final raw in rawOutfits) {
           final pieces = raw.itemIds.map((id) => byId[id]).whereType<GarmentModel>().toList();
           if (pieces.isEmpty) continue;
-          built.add(_buildCanvasOutfit(
+          built.add(_buildFlatLayOutfit(
             name: raw.name,
             occasion: occasion,
             reason: raw.reason,
@@ -87,7 +88,6 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
           ));
         }
       } else {
-        // Offline smart-pairing fallback strictly from local closet items.
         built = _buildOfflinePairings(closet, occasion, weatherText, isAr);
       }
 
@@ -131,8 +131,8 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
       if (shoes.isNotEmpty) pieces.add(shoes[i % shoes.length]);
       if (outer.isNotEmpty && i == 1) pieces.add(outer.first);
 
-      results.add(_buildCanvasOutfit(
-        name: isAr ? 'طقم مقترح ${i + 1}' : 'Atelier Look ${i + 1}',
+      results.add(_buildFlatLayOutfit(
+        name: isAr ? 'طقم مقترح ${i + 1}' : 'Curated Look ${i + 1}',
         occasion: occasion,
         reason: isAr
             ? 'تنسيق محلي من قطع دولابك — سجّل دخولك لاستخدام تنسيق Gemini بالذكاء الاصطناعي.'
@@ -145,7 +145,7 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
     return results;
   }
 
-  OutfitModel _buildCanvasOutfit({
+  OutfitModel _buildFlatLayOutfit({
     required String name,
     required String occasion,
     required String reason,
@@ -154,28 +154,6 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
     required bool isAi,
   }) {
     final now = DateTime.now().toUtc();
-    final placements = <OutfitItemPlacement>[];
-    for (var idx = 0; idx < pieces.length; idx++) {
-      final g = pieces[idx];
-      final (x, y) = switch (g.category) {
-        GarmentCategory.tops => (0.34, 0.14),
-        GarmentCategory.onePiece => (0.34, 0.18),
-        GarmentCategory.outerwear => (0.58, 0.16),
-        GarmentCategory.bottoms => (0.34, 0.48),
-        GarmentCategory.shoes => (0.36, 0.76),
-        GarmentCategory.accessories => (0.64, 0.50),
-      };
-      placements.add(OutfitItemPlacement(
-        id: const Uuid().v4(),
-        garmentId: g.id,
-        slotType: g.category.apiValue,
-        positionX: x,
-        positionY: y,
-        zIndex: idx,
-        garment: g,
-      ));
-    }
-
     return OutfitModel(
       id: const Uuid().v4(),
       name: name,
@@ -183,7 +161,7 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
       reason: reason,
       weatherSummary: weather,
       isAiGenerated: isAi,
-      items: placements,
+      items: FlatLayLayoutCalculator.arrange(pieces),
       createdAt: now,
       updatedAt: now,
     );
@@ -207,7 +185,6 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         children: [
           PaperPatternCard(
-            showStitchBorder: true,
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -262,16 +239,16 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.auto_awesome_rounded),
+                      : const Icon(Icons.auto_awesome_outlined),
                   label: Text(_loading ? l10n.generatingOutfits : l10n.generateOutfits),
                 ),
               ],
             ),
           ),
           if (_suggestions.isNotEmpty) ...[
-            const StitchDivider(height: 28, showCenterPin: true),
+            const StitchDivider(height: 28),
             for (final outfit in _suggestions) ...[
-              _OutfitSuggestionCard(
+              _FlatLayOutfitCard(
                 outfit: outfit,
                 actionLabel: l10n.openCanvas,
                 onOpenCanvas: () {
@@ -281,16 +258,23 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
                     ),
                   );
                 },
+                onInspectPiece: (garmentId) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => GarmentDetailScreen(garmentId: garmentId),
+                    ),
+                  );
+                },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
             ],
           ],
           if (savedOutfits.isNotEmpty) ...[
-            const StitchDivider(height: 28, showCenterPin: true),
+            const StitchDivider(height: 28),
             Text(l10n.totalOutfits, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 10),
             for (final saved in savedOutfits) ...[
-              _OutfitSuggestionCard(
+              _FlatLayOutfitCard(
                 outfit: saved,
                 actionLabel: l10n.openCanvas,
                 onOpenCanvas: () {
@@ -300,8 +284,15 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
                     ),
                   );
                 },
+                onInspectPiece: (garmentId) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => GarmentDetailScreen(garmentId: garmentId),
+                    ),
+                  );
+                },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
             ],
           ],
         ],
@@ -310,20 +301,28 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
   }
 }
 
-class _OutfitSuggestionCard extends StatelessWidget {
+class _FlatLayOutfitCard extends StatelessWidget {
   final OutfitModel outfit;
   final String actionLabel;
   final VoidCallback onOpenCanvas;
+  final ValueChanged<String> onInspectPiece;
 
-  const _OutfitSuggestionCard({
+  const _FlatLayOutfitCard({
     required this.outfit,
     required this.actionLabel,
     required this.onOpenCanvas,
+    required this.onInspectPiece,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final garments = outfit.items.map((i) => i.garment).whereType<GarmentModel>().toList();
+    final arranged = outfit.items.isNotEmpty &&
+            outfit.items.every((i) => i.positionX >= 0 && i.positionY >= 0)
+        ? outfit.items
+        : FlatLayLayoutCalculator.arrange(garments);
+
     return PaperPatternCard(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -335,7 +334,7 @@ class _OutfitSuggestionCard extends StatelessWidget {
                 child: Text(outfit.name, style: Theme.of(context).textTheme.titleMedium),
               ),
               if (outfit.isAiGenerated)
-                Icon(Icons.auto_awesome_rounded, size: 18, color: cs.tertiary),
+                Icon(Icons.auto_awesome_outlined, size: 18, color: TaqmColors.softBlueAccent),
             ],
           ),
           if (outfit.reason != null && outfit.reason!.isNotEmpty) ...[
@@ -346,33 +345,16 @@ class _OutfitSuggestionCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 12),
-          SizedBox(
-            height: 86,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: outfit.items.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, idx) {
-                final item = outfit.items[idx];
-                final g = item.garment;
-                if (g == null) return const SizedBox.shrink();
-                return Container(
-                  width: 78,
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: g.colorValue.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: cs.outline.withValues(alpha: 0.6)),
-                  ),
-                  child: GarmentImage(garment: g),
-                );
-              },
-            ),
+          FlatLayOutfitView(
+            items: arranged,
+            height: 225,
+            interactive: false,
+            onSelectItem: (item) => onInspectPiece(item.garmentId),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: onOpenCanvas,
-            icon: const Icon(Icons.dashboard_customize_outlined),
+            icon: const Icon(Icons.tune_rounded),
             label: Text(actionLabel),
           ),
         ],

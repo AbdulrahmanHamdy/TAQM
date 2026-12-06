@@ -1,9 +1,10 @@
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:taqm_mobile/core/widgets/tailor_widgets.dart';
 import 'package:taqm_mobile/data/models/taqm_models.dart';
+import 'package:taqm_mobile/features/closet/presentation/batch_upload_screen.dart';
 import 'package:taqm_mobile/l10n/app_localizations.dart';
 import 'package:taqm_mobile/providers/app_providers.dart';
 import 'package:uuid/uuid.dart';
@@ -19,20 +20,22 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
   final _picker = ImagePicker();
   final _nameCtrl = TextEditingController();
   final _subTypeCtrl = TextEditingController(text: 'T-Shirt');
-  final _colorCtrl = TextEditingController(text: 'Forest Green');
+  final _colorCtrl = TextEditingController(text: 'Soft Blue');
   final _patternCtrl = TextEditingController(text: 'Solid');
   final _priceCtrl = TextEditingController();
   final _brandCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
 
   File? _processedFile;
-  String _colorHex = '#163621';
+  File? _originalFile;
+  String _colorHex = '#8999AC';
   GarmentCategory _category = GarmentCategory.tops;
   Set<String> _seasons = {'AllSeason'};
   int _formality = 3;
   List<String> _secondaryColors = [];
   List<String> _styleTags = [];
   bool _isProcessing = false;
+  bool _isSaving = false;
   String _statusText = '';
 
   @override
@@ -49,7 +52,7 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
 
   Future<void> _pickAndAnalyze(ImageSource source) async {
     final l10n = AppLocalizations.of(context);
-    final picked = await _picker.pickImage(source: source, maxWidth: 1600, imageQuality: 90);
+    final picked = await _picker.pickImage(source: source, maxWidth: 1600, imageQuality: 92);
     if (picked == null) return;
 
     setState(() {
@@ -64,6 +67,7 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
 
       setState(() {
         _processedFile = processed.file;
+        _originalFile = processed.originalFile;
         _colorHex = processed.dominantColorHex;
         _colorCtrl.text = processed.dominantColorName;
       });
@@ -117,36 +121,72 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
       return;
     }
 
-    final now = DateTime.now().toUtc();
-    final price = double.tryParse(_priceCtrl.text.trim());
-    final model = GarmentModel(
-      id: const Uuid().v4(),
-      name: _nameCtrl.text.trim(),
-      category: _category,
-      subType: _subTypeCtrl.text.trim().isEmpty ? 'Piece' : _subTypeCtrl.text.trim(),
-      primaryColor: _colorCtrl.text.trim().isEmpty ? 'Green' : _colorCtrl.text.trim(),
-      primaryColorHex: _colorHex,
-      secondaryColors: _secondaryColors,
-      pattern: _patternCtrl.text.trim().isEmpty ? 'Solid' : _patternCtrl.text.trim(),
-      seasons: _seasons.isEmpty ? ['AllSeason'] : _seasons.toList(),
-      formality: _formality,
-      styleTags: _styleTags,
-      localImagePath: _processedFile?.path,
-      purchasePrice: price,
-      brand: _brandCtrl.text.trim().isEmpty ? null : _brandCtrl.text.trim(),
-      notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
-      createdAt: now,
-      updatedAt: now,
-    );
+    setState(() => _isSaving = true);
 
-    await ref.read(databaseProvider).upsertGarment(model, queueSync: true);
-    if (ref.read(authProvider).isAuthenticated) {
-      ref.read(syncServiceProvider).syncNow().catchError((_) => 0);
-    }
+    try {
+      String remoteUrl = '';
+      String? origUrl;
+      String? procUrl;
+      String? thumbUrl;
 
-    if (mounted) {
-      Navigator.of(context).pop();
-      await HangerSaveDialog.show(context, l10n.garmentSaved);
+      final auth = ref.read(authProvider);
+      final online = await ref.read(syncServiceProvider).isOnline();
+
+      // Upload both original & transparent processed PNG pair immediately when online
+      // so images never depend on local temporary paths across restarts/reinstalls.
+      if (auth.isAuthenticated && online && _processedFile != null) {
+        try {
+          final uploaded = await ref.read(apiClientProvider).uploadGarmentImagePair(
+                processedFile: _processedFile!,
+                originalFile: _originalFile,
+              );
+          remoteUrl = uploaded.imageUrl;
+          origUrl = uploaded.originalImageUrl;
+          procUrl = uploaded.processedImageUrl;
+          thumbUrl = uploaded.thumbnailUrl;
+        } catch (_) {
+          // SyncService will retry pair upload cleanly from persistent documents path.
+        }
+      }
+
+      final now = DateTime.now().toUtc();
+      final price = double.tryParse(_priceCtrl.text.trim());
+      final model = GarmentModel(
+        id: const Uuid().v4(),
+        name: _nameCtrl.text.trim(),
+        category: _category,
+        subType: _subTypeCtrl.text.trim().isEmpty ? 'Piece' : _subTypeCtrl.text.trim(),
+        primaryColor: _colorCtrl.text.trim().isEmpty ? 'Slate' : _colorCtrl.text.trim(),
+        primaryColorHex: _colorHex,
+        secondaryColors: _secondaryColors,
+        pattern: _patternCtrl.text.trim().isEmpty ? 'Solid' : _patternCtrl.text.trim(),
+        seasons: _seasons.isEmpty ? ['AllSeason'] : _seasons.toList(),
+        formality: _formality,
+        styleTags: _styleTags,
+        localImagePath: _processedFile?.path,
+        originalImagePath: _originalFile?.path,
+        remoteImageUrl: remoteUrl,
+        originalImageUrl: origUrl,
+        processedImageUrl: procUrl,
+        thumbnailUrl: thumbUrl,
+        purchasePrice: price,
+        brand: _brandCtrl.text.trim().isEmpty ? null : _brandCtrl.text.trim(),
+        notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await ref.read(databaseProvider).upsertGarment(model, queueSync: true);
+      if (auth.isAuthenticated) {
+        ref.read(syncServiceProvider).syncNow().catchError((_) => 0);
+      }
+
+      if (mounted) {
+        Navigator.of(context).pop();
+        await HangerSaveDialog.show(context, l10n.garmentSaved);
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -170,7 +210,7 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
             children: [
               Center(
                 child: Container(
-                  width: 44,
+                  width: 40,
                   height: 4,
                   decoration: BoxDecoration(
                     color: cs.outline,
@@ -179,20 +219,44 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
                 ),
               ),
               const SizedBox(height: 14),
-              Text(l10n.addPiece, style: Theme.of(context).textTheme.headlineMedium),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(l10n.addPiece, style: Theme.of(context).textTheme.headlineMedium),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const BatchUploadScreen()),
+                      );
+                    },
+                    icon: const Icon(Icons.collections_outlined, size: 18),
+                    label: Text(l10n.batchUploadTab),
+                  ),
+                ],
+              ),
               const SizedBox(height: 12),
               PaperPatternCard(
-                showStitchBorder: true,
                 padding: const EdgeInsets.all(14),
                 child: Column(
                   children: [
                     if (_processedFile != null)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.file(_processedFile!, height: 180, fit: BoxFit.contain),
+                      Container(
+                        height: 180,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: cs.secondaryContainer.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        padding: const EdgeInsets.all(10),
+                        child: Image.file(_processedFile!, fit: BoxFit.contain),
                       )
                     else
-                      Icon(Icons.checkroom_rounded, size: 64, color: cs.primary.withValues(alpha: 0.65)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Icon(Icons.checkroom_outlined, size: 54, color: cs.onSurfaceVariant),
+                      ),
                     if (_isProcessing) ...[
                       const SizedBox(height: 12),
                       const LinearProgressIndicator(),
@@ -205,7 +269,7 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
                         Expanded(
                           child: OutlinedButton.icon(
                             onPressed: _isProcessing ? null : () => _pickAndAnalyze(ImageSource.camera),
-                            icon: const Icon(Icons.photo_camera_rounded),
+                            icon: const Icon(Icons.photo_camera_outlined),
                             label: Text(l10n.takePhoto),
                           ),
                         ),
@@ -213,7 +277,7 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
                         Expanded(
                           child: OutlinedButton.icon(
                             onPressed: _isProcessing ? null : () => _pickAndAnalyze(ImageSource.gallery),
-                            icon: const Icon(Icons.photo_library_rounded),
+                            icon: const Icon(Icons.photo_library_outlined),
                             label: Text(l10n.chooseFromGallery),
                           ),
                         ),
@@ -331,8 +395,14 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
               ),
               const SizedBox(height: 18),
               FilledButton.icon(
-                onPressed: _isProcessing ? null : _save,
-                icon: const Icon(Icons.checkroom_rounded),
+                onPressed: (_isProcessing || _isSaving) ? null : _save,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.check_rounded),
                 label: Text(l10n.saveGarment),
               ),
             ],

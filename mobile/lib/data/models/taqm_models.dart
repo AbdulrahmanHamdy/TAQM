@@ -61,7 +61,10 @@ class GarmentModel {
   final int formality;
   final List<String> styleTags;
   final String? localImagePath;
+  final String? originalImagePath;
   final String remoteImageUrl;
+  final String? originalImageUrl;
+  final String? processedImageUrl;
   final String? thumbnailUrl;
   final double? purchasePrice;
   final String currency;
@@ -87,7 +90,10 @@ class GarmentModel {
     required this.formality,
     required this.styleTags,
     this.localImagePath,
+    this.originalImagePath,
     this.remoteImageUrl = '',
+    this.originalImageUrl,
+    this.processedImageUrl,
     this.thumbnailUrl,
     this.purchasePrice,
     this.currency = 'EGP',
@@ -100,6 +106,18 @@ class GarmentModel {
     required this.createdAt,
     required this.updatedAt,
   });
+
+  String get preferredRemoteImageUrl {
+    if (processedImageUrl != null && processedImageUrl!.isNotEmpty) return processedImageUrl!;
+    if (remoteImageUrl.isNotEmpty) return remoteImageUrl;
+    if (thumbnailUrl != null && thumbnailUrl!.isNotEmpty) return thumbnailUrl!;
+    return originalImageUrl ?? '';
+  }
+
+  String get preferredThumbUrl {
+    if (thumbnailUrl != null && thumbnailUrl!.isNotEmpty) return thumbnailUrl!;
+    return preferredRemoteImageUrl;
+  }
 
   Color get colorValue {
     final clean = primaryColorHex.replaceAll('#', '').trim();
@@ -122,8 +140,10 @@ class GarmentModel {
         'seasons': seasons,
         'formality': formality,
         'styleTags': styleTags,
-        'imageUrl': remoteImageUrl.isNotEmpty ? remoteImageUrl : '/uploads/local/$id.webp',
+        'imageUrl': preferredRemoteImageUrl.isNotEmpty ? preferredRemoteImageUrl : '/uploads/local/$id.png',
         'thumbnailUrl': thumbnailUrl,
+        'originalImageUrl': originalImageUrl,
+        'processedImageUrl': processedImageUrl ?? (remoteImageUrl.isNotEmpty ? remoteImageUrl : null),
         'purchasePrice': purchasePrice,
         'currency': currency,
         'brand': brand,
@@ -146,6 +166,8 @@ class GarmentModel {
         formality: (json['formality'] as num?)?.toInt() ?? 3,
         styleTags: (json['styleTags'] as List<dynamic>? ?? []).map((e) => '$e').toList(),
         remoteImageUrl: json['imageUrl'] as String? ?? '',
+        originalImageUrl: json['originalImageUrl'] as String?,
+        processedImageUrl: json['processedImageUrl'] as String?,
         thumbnailUrl: json['thumbnailUrl'] as String?,
         purchasePrice: (json['purchasePrice'] as num?)?.toDouble(),
         currency: json['currency'] as String? ?? 'EGP',
@@ -326,5 +348,121 @@ class GarmentAnalysisResult {
         formality: (json['formality'] as num?)?.toInt() ?? 3,
         styleTags: (json['styleTags'] as List<dynamic>? ?? []).map((e) => '$e').toList(),
         fromCache: json['fromCache'] as bool? ?? false,
+      );
+}
+
+class FitCheckIssue {
+  final String itemOrArea;
+  final String issue;
+  final String whyChangingHelps;
+  final String practicalAlternative;
+
+  const FitCheckIssue({
+    required this.itemOrArea,
+    required this.issue,
+    required this.whyChangingHelps,
+    required this.practicalAlternative,
+  });
+
+  factory FitCheckIssue.fromJson(Map<String, dynamic> json) => FitCheckIssue(
+        itemOrArea: json['itemOrArea'] as String? ?? '',
+        issue: json['issue'] as String? ?? '',
+        whyChangingHelps: json['whyChangingHelps'] as String? ?? '',
+        practicalAlternative: json['practicalAlternative'] as String? ?? '',
+      );
+}
+
+class FitCheckAnalysisResult {
+  final String verdict; // LookingGood | CouldBeBetter
+  final String headline;
+  final int coordinationScore;
+  final String explanation;
+  final List<String> strongestElements;
+  final List<FitCheckIssue> improvements;
+  final List<String> stylingTips;
+  final List<String> detectedItems;
+  final int remainingDailyQuota;
+
+  const FitCheckAnalysisResult({
+    required this.verdict,
+    required this.headline,
+    required this.coordinationScore,
+    required this.explanation,
+    required this.strongestElements,
+    required this.improvements,
+    required this.stylingTips,
+    required this.detectedItems,
+    required this.remainingDailyQuota,
+  });
+
+  bool get isLookingGood => verdict == 'LookingGood';
+
+  factory FitCheckAnalysisResult.fromJson(Map<String, dynamic> json) => FitCheckAnalysisResult(
+        verdict: json['verdict'] as String? ?? 'CouldBeBetter',
+        headline: json['headline'] as String? ?? '',
+        coordinationScore: (json['coordinationScore'] as num?)?.toInt() ?? 7,
+        explanation: json['explanation'] as String? ?? '',
+        strongestElements: (json['strongestElements'] as List<dynamic>? ?? []).map((e) => '$e').toList(),
+        improvements: (json['improvements'] as List<dynamic>? ?? [])
+            .map((e) => FitCheckIssue.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        stylingTips: (json['stylingTips'] as List<dynamic>? ?? []).map((e) => '$e').toList(),
+        detectedItems: (json['detectedItems'] as List<dynamic>? ?? []).map((e) => '$e').toList(),
+        remainingDailyQuota: (json['remainingDailyQuota'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class WardrobeReplacementSuggestion {
+  final String garmentId;
+  final String replacesItem;
+  final String category;
+  final String reason;
+  final GarmentModel garment;
+
+  const WardrobeReplacementSuggestion({
+    required this.garmentId,
+    required this.replacesItem,
+    required this.category,
+    required this.reason,
+    required this.garment,
+  });
+
+  factory WardrobeReplacementSuggestion.fromJson(Map<String, dynamic> json) =>
+      WardrobeReplacementSuggestion(
+        garmentId: '${json['garmentId']}',
+        replacesItem: json['replacesItem'] as String? ?? '',
+        category: json['category'] as String? ?? '',
+        reason: json['reason'] as String? ?? '',
+        garment: GarmentModel.fromApiJson(json['garment'] as Map<String, dynamic>),
+      );
+}
+
+class ImproveOutfitResult {
+  final String summary;
+  final bool hasSuitableReplacements;
+  final String? noReplacementReason;
+  final List<WardrobeReplacementSuggestion> replacements;
+  final List<String> improvedOutfitItemIds;
+  final int remainingDailyQuota;
+
+  const ImproveOutfitResult({
+    required this.summary,
+    required this.hasSuitableReplacements,
+    this.noReplacementReason,
+    required this.replacements,
+    required this.improvedOutfitItemIds,
+    required this.remainingDailyQuota,
+  });
+
+  factory ImproveOutfitResult.fromJson(Map<String, dynamic> json) => ImproveOutfitResult(
+        summary: json['summary'] as String? ?? '',
+        hasSuitableReplacements: json['hasSuitableReplacements'] as bool? ?? false,
+        noReplacementReason: json['noReplacementReason'] as String?,
+        replacements: (json['replacements'] as List<dynamic>? ?? [])
+            .map((e) => WardrobeReplacementSuggestion.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        improvedOutfitItemIds:
+            (json['improvedOutfitItemIds'] as List<dynamic>? ?? []).map((e) => '$e').toList(),
+        remainingDailyQuota: (json['remainingDailyQuota'] as num?)?.toInt() ?? 0,
       );
 }

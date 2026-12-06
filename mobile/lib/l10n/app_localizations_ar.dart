@@ -344,4 +344,203 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mannequinToggle => 'إطار المانيكان';
+
+  @override
+  String get navHome => 'الرئيسية';
+
+  @override
+  String get navFitCheck => 'فحص اللبس';
+
+  @override
+  String get navOutfits => 'الأطقم';
+
+  @override
+  String get todaysOutfit => 'طقم النهاردة';
+
+  @override
+  String get noOutfitPlannedToday => 'مفيش طقم متخطط للنهاردة لسه';
+
+  @override
+  String get quickPlanToday => 'صمّم أو خطط طقم';
+
+  @override
+  String get openCloset => 'دولابي';
+
+  @override
+  String get fitCheckCardTitle => 'فحص الإطلالة الذكي';
+
+  @override
+  String get fitCheckCardSubtitle =>
+      'قيّم تنسيق لبسك واقتراحات تطوير من دولابك الفعلي';
+
+  @override
+  String get batchUploadTitle => 'إضافة قطع';
+
+  @override
+  String get singleUploadTab => 'قطعة واحدة';
+
+  @override
+  String get batchUploadTab => 'رفع عدة صور';
+
+  @override
+  String get pickMultipleGallery => 'اختر عدة صور من المعرض';
+
+  @override
+  String get captureMoreCamera => 'التقط بالكاميرا';
+
+  @override
+  String get addMorePhotos => 'إضافة المزيد';
+
+  @override
+  String startBatchProcessing(int count) {
+    return 'معالجة $count قطع';
+  }
+
+  @override
+  String get retryFailedOnly => 'إعادة محاولة الفاشل';
+
+  @override
+  String get statusWaiting => 'في الانتظار';
+
+  @override
+  String get statusRemovingBg => 'فصل الخلفية';
+
+  @override
+  String get statusAnalyzing => 'جاري التحليل';
+
+  @override
+  String get statusSaving => 'جاري الحفظ';
+
+  @override
+  String get statusCompleted => 'مكتمل';
+
+  @override
+  String get statusFailed => 'فشل';
+
+  @override
+  String batchSummaryStats(int completed, int failed) {
+    return '$completed مكتملة • $failed فشلت';
+  }
+
+  @override
+  String get duplicateSkipped => 'تم تخطي صورة مكررة';
+
+  @override
+  String get originalPhotoBadge => 'الأصلية';
+
+  @override
+  String get processedPhotoBadge => 'مفرغة PNG';
+
+  @override
+  String get recalculateLayout => 'إعادة ترتيب الطاولة';
+
+  @override
+  String get shareOutfit => 'مشاركة الصورة';
+
+  @override
+  String get viewItemDetails => 'تفاصيل القطعة';
+
+  @override
+  String get flatLayHint =>
+      'اضغط على أي قطعة لعرض تفاصيلها أو تبديلها من دولابك أو اسحب لترتيبها';
+
+  @override
+  String get sortNewest => 'الأحدث';
+
+  @override
+  String get sortMostWorn => 'الأكثر لبساً';
+
+  @override
+  String get sortColor => 'اللون';
+
+  @override
+  String get fitCheckIntroTitle => 'فحص الإطلالة بالذكاء الاصطناعي';
+
+  @override
+  String get fitCheckIntroSubtitle =>
+      'تحليل هادئ لتناسق الألوان وملاءمة المناسبة، مع بدائل حقيقية من دولابك لو حابب تطور الطقم.';
+
+  @override
+  String get fitCheckPrivacyBanner =>
+      'خصوصيتك أولاً: صور فحص اللبس تُحلل بأمان في الذاكرة ولا يتم حفظها نهائياً.';
+
+  @override
+  String get occasionOptional => 'المناسبة (اختياري)';
+
+  @override
+  String get occCasual => 'كاجوال';
+
+  @override
+  String get occSmartCasual => 'سمارت كاجوال';
+
+  @override
+  String get occFormal => 'رسمي';
+
+  @override
+  String get occWork => 'شغل';
+
+  @override
+  String get occDate => 'خروجة خاصة';
+
+  @override
+  String get occParty => 'حفلة';
+
+  @override
+  String get occOther => 'أخرى';
+
+  @override
+  String get analyzeMyFit => 'قيّم الإطلالة';
+
+  @override
+  String get analyzingFitStep1 => 'بنجهز الصورة بأمان...';
+
+  @override
+  String get analyzingFitStep2 => 'بنحلل تناسق الألوان والستايل...';
+
+  @override
+  String get analyzingFitStep3 => 'بنراجع ملاءمتها للمناسبة...';
+
+  @override
+  String get strongestElements => 'نقاط القوة';
+
+  @override
+  String get improvementsTitle => 'اقتراحات تحسين';
+
+  @override
+  String get stylingTipsTitle => 'نصائح إضافية';
+
+  @override
+  String get improveMyOutfit => 'طوّر الطقم من دولابي';
+
+  @override
+  String get improvingFromCloset => 'بندوّر في دولابك على بدائل أنسب...';
+
+  @override
+  String get beforeAfterTitle => 'قبل وبعد';
+
+  @override
+  String get originalLook => 'صورتك الحالية';
+
+  @override
+  String get improvedFlatLay => 'التنسيق المطوّر';
+
+  @override
+  String get acceptReplacement => 'اعتماد';
+
+  @override
+  String get rejectReplacement => 'تخطي';
+
+  @override
+  String get saveImprovedOutfit => 'حفظ الطقم المطوّر';
+
+  @override
+  String get noSuitableReplacements => 'مفيش بديل أنسب حالياً في دولابك';
+
+  @override
+  String get retakePhoto => 'تغيير الصورة';
+
+  @override
+  String coordinationScoreLabel(int score) {
+    return 'التناسق $score/10';
+  }
 }

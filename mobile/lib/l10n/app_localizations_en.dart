@@ -346,4 +346,205 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mannequinToggle => 'Mannequin Frame';
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navFitCheck => 'Fit Check';
+
+  @override
+  String get navOutfits => 'Outfits';
+
+  @override
+  String get todaysOutfit => 'Today\'s Outfit';
+
+  @override
+  String get noOutfitPlannedToday => 'No outfit planned for today yet';
+
+  @override
+  String get quickPlanToday => 'Generate or Plan';
+
+  @override
+  String get openCloset => 'My Wardrobe';
+
+  @override
+  String get fitCheckCardTitle => 'Fit Check AI';
+
+  @override
+  String get fitCheckCardSubtitle =>
+      'Analyze your look & swap with pieces from your closet';
+
+  @override
+  String get batchUploadTitle => 'Add Pieces';
+
+  @override
+  String get singleUploadTab => 'Single Piece';
+
+  @override
+  String get batchUploadTab => 'Multiple Pieces';
+
+  @override
+  String get pickMultipleGallery => 'Select Multiple Photos';
+
+  @override
+  String get captureMoreCamera => 'Add Camera Photo';
+
+  @override
+  String get addMorePhotos => 'Add More';
+
+  @override
+  String startBatchProcessing(int count) {
+    return 'Process $count Pieces';
+  }
+
+  @override
+  String get retryFailedOnly => 'Retry Failed Only';
+
+  @override
+  String get statusWaiting => 'Waiting';
+
+  @override
+  String get statusRemovingBg => 'Removing Background';
+
+  @override
+  String get statusAnalyzing => 'Analyzing';
+
+  @override
+  String get statusSaving => 'Saving';
+
+  @override
+  String get statusCompleted => 'Completed';
+
+  @override
+  String get statusFailed => 'Failed';
+
+  @override
+  String batchSummaryStats(int completed, int failed) {
+    return '$completed completed • $failed failed';
+  }
+
+  @override
+  String get duplicateSkipped => 'Skipped duplicate photo';
+
+  @override
+  String get originalPhotoBadge => 'Original';
+
+  @override
+  String get processedPhotoBadge => 'Processed PNG';
+
+  @override
+  String get recalculateLayout => 'Arrange Flat-Lay';
+
+  @override
+  String get shareOutfit => 'Share Flat-Lay';
+
+  @override
+  String get viewItemDetails => 'Piece Details';
+
+  @override
+  String get flatLayHint =>
+      'Tap any piece to inspect, swap from your wardrobe, or drag to arrange';
+
+  @override
+  String get sortNewest => 'Newest';
+
+  @override
+  String get sortMostWorn => 'Most Worn';
+
+  @override
+  String get sortColor => 'Color';
+
+  @override
+  String get fitCheckIntroTitle => 'Personal AI Fit Check';
+
+  @override
+  String get fitCheckIntroSubtitle =>
+      'Get calm, styling-focused feedback on color balance & occasion fit, plus real upgrades from your wardrobe.';
+
+  @override
+  String get fitCheckPrivacyBanner =>
+      'Privacy first: Fit Check photos are analyzed securely in memory and never permanently stored.';
+
+  @override
+  String get occasionOptional => 'Occasion (Optional)';
+
+  @override
+  String get occCasual => 'Casual';
+
+  @override
+  String get occSmartCasual => 'Smart Casual';
+
+  @override
+  String get occFormal => 'Formal';
+
+  @override
+  String get occWork => 'Work';
+
+  @override
+  String get occDate => 'Date';
+
+  @override
+  String get occParty => 'Party';
+
+  @override
+  String get occOther => 'Other';
+
+  @override
+  String get analyzeMyFit => 'Analyze My Outfit';
+
+  @override
+  String get analyzingFitStep1 => 'Preparing outfit photo securely...';
+
+  @override
+  String get analyzingFitStep2 => 'Evaluating color harmony & proportions...';
+
+  @override
+  String get analyzingFitStep3 => 'Checking occasion suitability...';
+
+  @override
+  String get strongestElements => 'What Works Well';
+
+  @override
+  String get improvementsTitle => 'Could Be Improved';
+
+  @override
+  String get stylingTipsTitle => 'Styling Notes';
+
+  @override
+  String get improveMyOutfit => 'Improve My Outfit';
+
+  @override
+  String get improvingFromCloset =>
+      'Matching replacements from your wardrobe...';
+
+  @override
+  String get beforeAfterTitle => 'Before & After';
+
+  @override
+  String get originalLook => 'Your Photo';
+
+  @override
+  String get improvedFlatLay => 'Improved Flat-Lay';
+
+  @override
+  String get acceptReplacement => 'Accept';
+
+  @override
+  String get rejectReplacement => 'Skip';
+
+  @override
+  String get saveImprovedOutfit => 'Save Improved Outfit';
+
+  @override
+  String get noSuitableReplacements =>
+      'No stronger replacement found in your current closet';
+
+  @override
+  String get retakePhoto => 'Change Photo';
+
+  @override
+  String coordinationScoreLabel(int score) {
+    return 'Coordination $score/10';
+  }
 }

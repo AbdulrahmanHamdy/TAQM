@@ -736,6 +736,384 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إطار المانيكان'**
   String get mannequinToggle;
+
+  /// No description provided for @navHome.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرئيسية'**
+  String get navHome;
+
+  /// No description provided for @navFitCheck.
+  ///
+  /// In ar, this message translates to:
+  /// **'فحص اللبس'**
+  String get navFitCheck;
+
+  /// No description provided for @navOutfits.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأطقم'**
+  String get navOutfits;
+
+  /// No description provided for @todaysOutfit.
+  ///
+  /// In ar, this message translates to:
+  /// **'طقم النهاردة'**
+  String get todaysOutfit;
+
+  /// No description provided for @noOutfitPlannedToday.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفيش طقم متخطط للنهاردة لسه'**
+  String get noOutfitPlannedToday;
+
+  /// No description provided for @quickPlanToday.
+  ///
+  /// In ar, this message translates to:
+  /// **'صمّم أو خطط طقم'**
+  String get quickPlanToday;
+
+  /// No description provided for @openCloset.
+  ///
+  /// In ar, this message translates to:
+  /// **'دولابي'**
+  String get openCloset;
+
+  /// No description provided for @fitCheckCardTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'فحص الإطلالة الذكي'**
+  String get fitCheckCardTitle;
+
+  /// No description provided for @fitCheckCardSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'قيّم تنسيق لبسك واقتراحات تطوير من دولابك الفعلي'**
+  String get fitCheckCardSubtitle;
+
+  /// No description provided for @batchUploadTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة قطع'**
+  String get batchUploadTitle;
+
+  /// No description provided for @singleUploadTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'قطعة واحدة'**
+  String get singleUploadTab;
+
+  /// No description provided for @batchUploadTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'رفع عدة صور'**
+  String get batchUploadTab;
+
+  /// No description provided for @pickMultipleGallery.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر عدة صور من المعرض'**
+  String get pickMultipleGallery;
+
+  /// No description provided for @captureMoreCamera.
+  ///
+  /// In ar, this message translates to:
+  /// **'التقط بالكاميرا'**
+  String get captureMoreCamera;
+
+  /// No description provided for @addMorePhotos.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة المزيد'**
+  String get addMorePhotos;
+
+  /// No description provided for @startBatchProcessing.
+  ///
+  /// In ar, this message translates to:
+  /// **'معالجة {count} قطع'**
+  String startBatchProcessing(int count);
+
+  /// No description provided for @retryFailedOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة محاولة الفاشل'**
+  String get retryFailedOnly;
+
+  /// No description provided for @statusWaiting.
+  ///
+  /// In ar, this message translates to:
+  /// **'في الانتظار'**
+  String get statusWaiting;
+
+  /// No description provided for @statusRemovingBg.
+  ///
+  /// In ar, this message translates to:
+  /// **'فصل الخلفية'**
+  String get statusRemovingBg;
+
+  /// No description provided for @statusAnalyzing.
+  ///
+  /// In ar, this message translates to:
+  /// **'جاري التحليل'**
+  String get statusAnalyzing;
+
+  /// No description provided for @statusSaving.
+  ///
+  /// In ar, this message translates to:
+  /// **'جاري الحفظ'**
+  String get statusSaving;
+
+  /// No description provided for @statusCompleted.
+  ///
+  /// In ar, this message translates to:
+  /// **'مكتمل'**
+  String get statusCompleted;
+
+  /// No description provided for @statusFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'فشل'**
+  String get statusFailed;
+
+  /// No description provided for @batchSummaryStats.
+  ///
+  /// In ar, this message translates to:
+  /// **'{completed} مكتملة • {failed} فشلت'**
+  String batchSummaryStats(int completed, int failed);
+
+  /// No description provided for @duplicateSkipped.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تخطي صورة مكررة'**
+  String get duplicateSkipped;
+
+  /// No description provided for @originalPhotoBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأصلية'**
+  String get originalPhotoBadge;
+
+  /// No description provided for @processedPhotoBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفرغة PNG'**
+  String get processedPhotoBadge;
+
+  /// No description provided for @recalculateLayout.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة ترتيب الطاولة'**
+  String get recalculateLayout;
+
+  /// No description provided for @shareOutfit.
+  ///
+  /// In ar, this message translates to:
+  /// **'مشاركة الصورة'**
+  String get shareOutfit;
+
+  /// No description provided for @viewItemDetails.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفاصيل القطعة'**
+  String get viewItemDetails;
+
+  /// No description provided for @flatLayHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط على أي قطعة لعرض تفاصيلها أو تبديلها من دولابك أو اسحب لترتيبها'**
+  String get flatLayHint;
+
+  /// No description provided for @sortNewest.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأحدث'**
+  String get sortNewest;
+
+  /// No description provided for @sortMostWorn.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأكثر لبساً'**
+  String get sortMostWorn;
+
+  /// No description provided for @sortColor.
+  ///
+  /// In ar, this message translates to:
+  /// **'اللون'**
+  String get sortColor;
+
+  /// No description provided for @fitCheckIntroTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'فحص الإطلالة بالذكاء الاصطناعي'**
+  String get fitCheckIntroTitle;
+
+  /// No description provided for @fitCheckIntroSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحليل هادئ لتناسق الألوان وملاءمة المناسبة، مع بدائل حقيقية من دولابك لو حابب تطور الطقم.'**
+  String get fitCheckIntroSubtitle;
+
+  /// No description provided for @fitCheckPrivacyBanner.
+  ///
+  /// In ar, this message translates to:
+  /// **'خصوصيتك أولاً: صور فحص اللبس تُحلل بأمان في الذاكرة ولا يتم حفظها نهائياً.'**
+  String get fitCheckPrivacyBanner;
+
+  /// No description provided for @occasionOptional.
+  ///
+  /// In ar, this message translates to:
+  /// **'المناسبة (اختياري)'**
+  String get occasionOptional;
+
+  /// No description provided for @occCasual.
+  ///
+  /// In ar, this message translates to:
+  /// **'كاجوال'**
+  String get occCasual;
+
+  /// No description provided for @occSmartCasual.
+  ///
+  /// In ar, this message translates to:
+  /// **'سمارت كاجوال'**
+  String get occSmartCasual;
+
+  /// No description provided for @occFormal.
+  ///
+  /// In ar, this message translates to:
+  /// **'رسمي'**
+  String get occFormal;
+
+  /// No description provided for @occWork.
+  ///
+  /// In ar, this message translates to:
+  /// **'شغل'**
+  String get occWork;
+
+  /// No description provided for @occDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'خروجة خاصة'**
+  String get occDate;
+
+  /// No description provided for @occParty.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفلة'**
+  String get occParty;
+
+  /// No description provided for @occOther.
+  ///
+  /// In ar, this message translates to:
+  /// **'أخرى'**
+  String get occOther;
+
+  /// No description provided for @analyzeMyFit.
+  ///
+  /// In ar, this message translates to:
+  /// **'قيّم الإطلالة'**
+  String get analyzeMyFit;
+
+  /// No description provided for @analyzingFitStep1.
+  ///
+  /// In ar, this message translates to:
+  /// **'بنجهز الصورة بأمان...'**
+  String get analyzingFitStep1;
+
+  /// No description provided for @analyzingFitStep2.
+  ///
+  /// In ar, this message translates to:
+  /// **'بنحلل تناسق الألوان والستايل...'**
+  String get analyzingFitStep2;
+
+  /// No description provided for @analyzingFitStep3.
+  ///
+  /// In ar, this message translates to:
+  /// **'بنراجع ملاءمتها للمناسبة...'**
+  String get analyzingFitStep3;
+
+  /// No description provided for @strongestElements.
+  ///
+  /// In ar, this message translates to:
+  /// **'نقاط القوة'**
+  String get strongestElements;
+
+  /// No description provided for @improvementsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'اقتراحات تحسين'**
+  String get improvementsTitle;
+
+  /// No description provided for @stylingTipsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'نصائح إضافية'**
+  String get stylingTipsTitle;
+
+  /// No description provided for @improveMyOutfit.
+  ///
+  /// In ar, this message translates to:
+  /// **'طوّر الطقم من دولابي'**
+  String get improveMyOutfit;
+
+  /// No description provided for @improvingFromCloset.
+  ///
+  /// In ar, this message translates to:
+  /// **'بندوّر في دولابك على بدائل أنسب...'**
+  String get improvingFromCloset;
+
+  /// No description provided for @beforeAfterTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'قبل وبعد'**
+  String get beforeAfterTitle;
+
+  /// No description provided for @originalLook.
+  ///
+  /// In ar, this message translates to:
+  /// **'صورتك الحالية'**
+  String get originalLook;
+
+  /// No description provided for @improvedFlatLay.
+  ///
+  /// In ar, this message translates to:
+  /// **'التنسيق المطوّر'**
+  String get improvedFlatLay;
+
+  /// No description provided for @acceptReplacement.
+  ///
+  /// In ar, this message translates to:
+  /// **'اعتماد'**
+  String get acceptReplacement;
+
+  /// No description provided for @rejectReplacement.
+  ///
+  /// In ar, this message translates to:
+  /// **'تخطي'**
+  String get rejectReplacement;
+
+  /// No description provided for @saveImprovedOutfit.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ الطقم المطوّر'**
+  String get saveImprovedOutfit;
+
+  /// No description provided for @noSuitableReplacements.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفيش بديل أنسب حالياً في دولابك'**
+  String get noSuitableReplacements;
+
+  /// No description provided for @retakePhoto.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الصورة'**
+  String get retakePhoto;
+
+  /// No description provided for @coordinationScoreLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'التناسق {score}/10'**
+  String coordinationScoreLabel(int score);
 }
 
 class _AppLocalizationsDelegate

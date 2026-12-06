@@ -42,11 +42,20 @@ class SyncService {
       if (m.entityType == 'garment' && m.action == 'upsert' && payloadJson != null) {
         final garment = allGarments[m.entityId];
         if (garment != null &&
+            (garment.processedImageUrl == null || garment.processedImageUrl!.isEmpty) &&
             garment.remoteImageUrl.isEmpty &&
             garment.localImagePath != null &&
             File(garment.localImagePath!).existsSync()) {
           try {
-            final uploaded = await api.uploadGarmentImage(File(garment.localImagePath!));
+            final origFile = garment.originalImagePath != null &&
+                    garment.originalImagePath!.isNotEmpty &&
+                    File(garment.originalImagePath!).existsSync()
+                ? File(garment.originalImagePath!)
+                : null;
+            final uploaded = await api.uploadGarmentImagePair(
+              processedFile: File(garment.localImagePath!),
+              originalFile: origFile,
+            );
             final updated = GarmentModel(
               id: garment.id,
               name: garment.name,
@@ -60,7 +69,10 @@ class SyncService {
               formality: garment.formality,
               styleTags: garment.styleTags,
               localImagePath: garment.localImagePath,
+              originalImagePath: garment.originalImagePath,
               remoteImageUrl: uploaded.imageUrl,
+              originalImageUrl: uploaded.originalImageUrl,
+              processedImageUrl: uploaded.processedImageUrl,
               thumbnailUrl: uploaded.thumbnailUrl,
               purchasePrice: garment.purchasePrice,
               currency: garment.currency,
@@ -118,7 +130,10 @@ class SyncService {
           formality: remote.formality,
           styleTags: remote.styleTags,
           localImagePath: existing?.localImagePath,
+          originalImagePath: existing?.originalImagePath,
           remoteImageUrl: remote.remoteImageUrl,
+          originalImageUrl: remote.originalImageUrl,
+          processedImageUrl: remote.processedImageUrl,
           thumbnailUrl: remote.thumbnailUrl,
           purchasePrice: remote.purchasePrice,
           currency: remote.currency,

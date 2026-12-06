@@ -208,6 +208,46 @@ class TaqmApiClient {
     }
   }
 
+  Future<
+      ({
+        String imageUrl,
+        String originalImageUrl,
+        String processedImageUrl,
+        String thumbnailUrl,
+        String sha256,
+      })> uploadGarmentImagePair({
+    required File processedFile,
+    File? originalFile,
+  }) async {
+    try {
+      final map = <String, dynamic>{
+        'processedFile': await MultipartFile.fromFile(
+          processedFile.path,
+          filename: processedFile.uri.pathSegments.last,
+        ),
+      };
+      if (originalFile != null && originalFile.existsSync()) {
+        map['originalFile'] = await MultipartFile.fromFile(
+          originalFile.path,
+          filename: originalFile.uri.pathSegments.last,
+        );
+      }
+      final form = FormData.fromMap(map);
+      final resp = await dio.post<Map<String, dynamic>>('/garments/upload-pair', data: form);
+      final data = resp.data!;
+      final proc = (data['processedImageUrl'] as String?) ?? (data['imageUrl'] as String);
+      return (
+        imageUrl: data['imageUrl'] as String,
+        originalImageUrl: (data['originalImageUrl'] as String?) ?? proc,
+        processedImageUrl: proc,
+        thumbnailUrl: (data['thumbnailUrl'] as String?) ?? '',
+        sha256: (data['sha256'] as String?) ?? '',
+      );
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   Future<GarmentAnalysisResult> analyzeGarmentImage(File imageFile) async {
     try {
       final form = FormData.fromMap({
@@ -250,6 +290,49 @@ class TaqmApiClient {
           reason: m['reason'] as String? ?? '',
         );
       }).toList();
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<FitCheckAnalysisResult> analyzeFitCheck({
+    required File outfitPhoto,
+    required String occasion,
+    required String language,
+  }) async {
+    try {
+      final form = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          outfitPhoto.path,
+          filename: outfitPhoto.uri.pathSegments.last,
+        ),
+        'occasion': occasion,
+        'language': language,
+      });
+      final resp = await dio.post<Map<String, dynamic>>('/fit-check/analyze', data: form);
+      return FitCheckAnalysisResult.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<ImproveOutfitResult> improveOutfitFromCloset({
+    required String occasion,
+    String? fitCheckSummary,
+    required List<String> detectedItems,
+    required String language,
+  }) async {
+    try {
+      final resp = await dio.post<Map<String, dynamic>>(
+        '/fit-check/improve',
+        data: {
+          'occasion': occasion,
+          'fitCheckSummary': fitCheckSummary,
+          'detectedItems': detectedItems,
+          'language': language,
+        },
+      );
+      return ImproveOutfitResult.fromJson(resp.data!);
     } on DioException catch (e) {
       throw _mapError(e);
     }

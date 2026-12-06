@@ -121,5 +121,84 @@
     }
   },
   "egpCurrency": "EGP",
-  "mannequinToggle": "Mannequin Frame"
+  "mannequinToggle": "Mannequin Frame",
+  "navHome": "Home",
+  "navFitCheck": "Fit Check",
+  "navOutfits": "Outfits",
+  "todaysOutfit": "Today's Outfit",
+  "noOutfitPlannedToday": "No outfit planned for today yet",
+  "quickPlanToday": "Generate or Plan",
+  "openCloset": "My Wardrobe",
+  "fitCheckCardTitle": "Fit Check AI",
+  "fitCheckCardSubtitle": "Analyze your look & swap with pieces from your closet",
+  "batchUploadTitle": "Add Pieces",
+  "singleUploadTab": "Single Piece",
+  "batchUploadTab": "Multiple Pieces",
+  "pickMultipleGallery": "Select Multiple Photos",
+  "captureMoreCamera": "Add Camera Photo",
+  "addMorePhotos": "Add More",
+  "startBatchProcessing": "Process {count} Pieces",
+  "@startBatchProcessing": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "retryFailedOnly": "Retry Failed Only",
+  "statusWaiting": "Waiting",
+  "statusRemovingBg": "Removing Background",
+  "statusAnalyzing": "Analyzing",
+  "statusSaving": "Saving",
+  "statusCompleted": "Completed",
+  "statusFailed": "Failed",
+  "batchSummaryStats": "{completed} completed • {failed} failed",
+  "@batchSummaryStats": {
+    "placeholders": {
+      "completed": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  },
+  "duplicateSkipped": "Skipped duplicate photo",
+  "originalPhotoBadge": "Original",
+  "processedPhotoBadge": "Processed PNG",
+  "recalculateLayout": "Arrange Flat-Lay",
+  "shareOutfit": "Share Flat-Lay",
+  "viewItemDetails": "Piece Details",
+  "flatLayHint": "Tap any piece to inspect, swap from your wardrobe, or drag to arrange",
+  "sortNewest": "Newest",
+  "sortMostWorn": "Most Worn",
+  "sortColor": "Color",
+  "fitCheckIntroTitle": "Personal AI Fit Check",
+  "fitCheckIntroSubtitle": "Get calm, styling-focused feedback on color balance & occasion fit, plus real upgrades from your wardrobe.",
+  "fitCheckPrivacyBanner": "Privacy first: Fit Check photos are analyzed securely in memory and never permanently stored.",
+  "occasionOptional": "Occasion (Optional)",
+  "occCasual": "Casual",
+  "occSmartCasual": "Smart Casual",
+  "occFormal": "Formal",
+  "occWork": "Work",
+  "occDate": "Date",
+  "occParty": "Party",
+  "occOther": "Other",
+  "analyzeMyFit": "Analyze My Outfit",
+  "analyzingFitStep1": "Preparing outfit photo securely...",
+  "analyzingFitStep2": "Evaluating color harmony & proportions...",
+  "analyzingFitStep3": "Checking occasion suitability...",
+  "strongestElements": "What Works Well",
+  "improvementsTitle": "Could Be Improved",
+  "stylingTipsTitle": "Styling Notes",
+  "improveMyOutfit": "Improve My Outfit",
+  "improvingFromCloset": "Matching replacements from your wardrobe...",
+  "beforeAfterTitle": "Before & After",
+  "originalLook": "Your Photo",
+  "improvedFlatLay": "Improved Flat-Lay",
+  "acceptReplacement": "Accept",
+  "rejectReplacement": "Skip",
+  "saveImprovedOutfit": "Save Improved Outfit",
+  "noSuitableReplacements": "No stronger replacement found in your current closet",
+  "retakePhoto": "Change Photo",
+  "coordinationScoreLabel": "Coordination {score}/10",
+  "@coordinationScoreLabel": {
+    "placeholders": {
+      "score": { "type": "int" }
+    }
+  }
 }

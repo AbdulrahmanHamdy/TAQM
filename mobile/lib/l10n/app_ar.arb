@@ -121,5 +121,84 @@
     }
   },
   "egpCurrency": "ج.م",
-  "mannequinToggle": "إطار المانيكان"
+  "mannequinToggle": "إطار المانيكان",
+  "navHome": "الرئيسية",
+  "navFitCheck": "فحص اللبس",
+  "navOutfits": "الأطقم",
+  "todaysOutfit": "طقم النهاردة",
+  "noOutfitPlannedToday": "مفيش طقم متخطط للنهاردة لسه",
+  "quickPlanToday": "صمّم أو خطط طقم",
+  "openCloset": "دولابي",
+  "fitCheckCardTitle": "فحص الإطلالة الذكي",
+  "fitCheckCardSubtitle": "قيّم تنسيق لبسك واقتراحات تطوير من دولابك الفعلي",
+  "batchUploadTitle": "إضافة قطع",
+  "singleUploadTab": "قطعة واحدة",
+  "batchUploadTab": "رفع عدة صور",
+  "pickMultipleGallery": "اختر عدة صور من المعرض",
+  "captureMoreCamera": "التقط بالكاميرا",
+  "addMorePhotos": "إضافة المزيد",
+  "startBatchProcessing": "معالجة {count} قطع",
+  "@startBatchProcessing": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "retryFailedOnly": "إعادة محاولة الفاشل",
+  "statusWaiting": "في الانتظار",
+  "statusRemovingBg": "فصل الخلفية",
+  "statusAnalyzing": "جاري التحليل",
+  "statusSaving": "جاري الحفظ",
+  "statusCompleted": "مكتمل",
+  "statusFailed": "فشل",
+  "batchSummaryStats": "{completed} مكتملة • {failed} فشلت",
+  "@batchSummaryStats": {
+    "placeholders": {
+      "completed": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  },
+  "duplicateSkipped": "تم تخطي صورة مكررة",
+  "originalPhotoBadge": "الأصلية",
+  "processedPhotoBadge": "مفرغة PNG",
+  "recalculateLayout": "إعادة ترتيب الطاولة",
+  "shareOutfit": "مشاركة الصورة",
+  "viewItemDetails": "تفاصيل القطعة",
+  "flatLayHint": "اضغط على أي قطعة لعرض تفاصيلها أو تبديلها من دولابك أو اسحب لترتيبها",
+  "sortNewest": "الأحدث",
+  "sortMostWorn": "الأكثر لبساً",
+  "sortColor": "اللون",
+  "fitCheckIntroTitle": "فحص الإطلالة بالذكاء الاصطناعي",
+  "fitCheckIntroSubtitle": "تحليل هادئ لتناسق الألوان وملاءمة المناسبة، مع بدائل حقيقية من دولابك لو حابب تطور الطقم.",
+  "fitCheckPrivacyBanner": "خصوصيتك أولاً: صور فحص اللبس تُحلل بأمان في الذاكرة ولا يتم حفظها نهائياً.",
+  "occasionOptional": "المناسبة (اختياري)",
+  "occCasual": "كاجوال",
+  "occSmartCasual": "سمارت كاجوال",
+  "occFormal": "رسمي",
+  "occWork": "شغل",
+  "occDate": "خروجة خاصة",
+  "occParty": "حفلة",
+  "occOther": "أخرى",
+  "analyzeMyFit": "قيّم الإطلالة",
+  "analyzingFitStep1": "بنجهز الصورة بأمان...",
+  "analyzingFitStep2": "بنحلل تناسق الألوان والستايل...",
+  "analyzingFitStep3": "بنراجع ملاءمتها للمناسبة...",
+  "strongestElements": "نقاط القوة",
+  "improvementsTitle": "اقتراحات تحسين",
+  "stylingTipsTitle": "نصائح إضافية",
+  "improveMyOutfit": "طوّر الطقم من دولابي",
+  "improvingFromCloset": "بندوّر في دولابك على بدائل أنسب...",
+  "beforeAfterTitle": "قبل وبعد",
+  "originalLook": "صورتك الحالية",
+  "improvedFlatLay": "التنسيق المطوّر",
+  "acceptReplacement": "اعتماد",
+  "rejectReplacement": "تخطي",
+  "saveImprovedOutfit": "حفظ الطقم المطوّر",
+  "noSuitableReplacements": "مفيش بديل أنسب حالياً في دولابك",
+  "retakePhoto": "تغيير الصورة",
+  "coordinationScoreLabel": "التناسق {score}/10",
+  "@coordinationScoreLabel": {
+    "placeholders": {
+      "score": { "type": "int" }
+    }
+  }
 }

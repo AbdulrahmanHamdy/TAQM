@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:taqm_mobile/core/widgets/garment_image.dart';
+import 'package:taqm_mobile/core/widgets/flat_lay_outfit_view.dart';
 import 'package:taqm_mobile/core/widgets/tailor_widgets.dart';
 import 'package:taqm_mobile/data/models/taqm_models.dart';
+import 'package:taqm_mobile/features/stylist/presentation/outfit_canvas_screen.dart';
 import 'package:taqm_mobile/l10n/app_localizations.dart';
 import 'package:taqm_mobile/providers/app_providers.dart';
 
@@ -113,24 +114,26 @@ class WeekPlannerScreen extends ConsumerWidget {
                               child: Text(assigned.name, style: Theme.of(context).textTheme.bodyMedium),
                             ),
                             TextButton(
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => OutfitCanvasScreen(initialOutfit: assigned),
+                                  ),
+                                );
+                              },
+                              child: Text(l10n.openCanvas),
+                            ),
+                            TextButton(
                               onPressed: () => ref.read(databaseProvider).setOutfitPlannedDate(assigned.id, null),
                               child: Text(l10n.clearDay),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 6),
-                        SizedBox(
-                          height: 64,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: assigned.items.length,
-                            separatorBuilder: (_, _) => const SizedBox(width: 8),
-                            itemBuilder: (_, idx) {
-                              final g = assigned.items[idx].garment;
-                              if (g == null) return const SizedBox.shrink();
-                              return SizedBox(width: 56, child: GarmentImage(garment: g));
-                            },
-                          ),
+                        const SizedBox(height: 8),
+                        FlatLayOutfitView(
+                          items: assigned.items,
+                          height: 168,
+                          interactive: false,
                         ),
                       ] else
                         OutlinedButton.icon(
