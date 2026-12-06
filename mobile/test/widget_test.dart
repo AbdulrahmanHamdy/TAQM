@@ -2,11 +2,13 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:taqm_mobile/core/theme/taqm_theme.dart';
 import 'package:taqm_mobile/core/widgets/flat_lay_outfit_view.dart';
 import 'package:taqm_mobile/data/local/app_database.dart';
 import 'package:taqm_mobile/data/models/taqm_models.dart';
+import 'package:taqm_mobile/data/services/background_removal_service.dart';
 import 'package:taqm_mobile/features/closet/presentation/closet_screen.dart';
 import 'package:taqm_mobile/features/fit_check/presentation/fit_check_screen.dart';
 import 'package:taqm_mobile/features/home/presentation/home_screen.dart';
@@ -163,6 +165,19 @@ void main() {
 
       await tester.pump();
       expect(find.text('Cream + Navy'), findsOneWidget);
+    });
+
+    test('trimTransparentBorders crops transparent padding tightly around garment', () {
+      final canvas = img.Image(width: 100, height: 100, numChannels: 4);
+      img.fill(canvas, color: img.ColorRgba8(0, 0, 0, 0));
+      for (var y = 30; y < 60; y++) {
+        for (var x = 40; x < 70; x++) {
+          canvas.setPixelRgba(x, y, 235, 229, 216, 255);
+        }
+      }
+      final trimmed = BackgroundRemovalService.trimTransparentBorders(canvas);
+      expect(trimmed.width, lessThan(60));
+      expect(trimmed.height, lessThan(60));
     });
   });
 

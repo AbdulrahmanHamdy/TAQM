@@ -101,13 +101,14 @@ class BackgroundRemovalService {
   Future<Uint8List?> _decodeOrNormalizePng(Uint8List rawBytes) async {
     final decoded = img.decodeImage(rawBytes);
     if (decoded != null) {
-      final resized = decoded.width > 1200 || decoded.height > 1200
+      final trimmed = trimTransparentBorders(decoded);
+      final resized = trimmed.width > 1200 || trimmed.height > 1200
           ? img.copyResize(
-              decoded,
-              width: decoded.width >= decoded.height ? 1200 : null,
-              height: decoded.height > decoded.width ? 1200 : null,
+              trimmed,
+              width: trimmed.width >= trimmed.height ? 1200 : null,
+              height: trimmed.height > trimmed.width ? 1200 : null,
             )
-          : decoded;
+          : trimmed;
       return Uint8List.fromList(img.encodePng(resized));
     }
 
@@ -116,10 +117,50 @@ class BackgroundRemovalService {
       final frame = await codec.getNextFrame();
       final byteData = await frame.image.toByteData(format: ui.ImageByteFormat.png);
       frame.image.dispose();
-      return byteData?.buffer.asUint8List();
+      final fallbackBytes = byteData?.buffer.asUint8List();
+      if (fallbackBytes == null) return null;
+      final fallbackImg = img.decodeImage(fallbackBytes);
+      if (fallbackImg == null) return fallbackBytes;
+      return Uint8List.fromList(img.encodePng(trimTransparentBorders(fallbackImg)));
     } catch (_) {
       return null;
     }
+  }
+
+  /// Crops away excess empty transparent margin around an ML Kit cutout so pieces
+  /// fill their natural bounds and layer edge-to-edge cleanly in flat-lay outfits.
+  static img.Image trimTransparentBorders(img.Image source, {int alphaThreshold = 14}) {
+    var minX = source.width;
+    var minY = source.height;
+    var maxX = -1;
+    var maxY = -1;
+
+    for (var y = 0; y < source.height; y++) {
+      for (var x = 0; x < source.width; x++) {
+        if (source.getPixel(x, y).a > alphaThreshold) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (maxX < minX || maxY < minY) return source;
+
+    const pad = 6;
+    final cropX = (minX - pad).clamp(0, source.width - 1);
+    final cropY = (minY - pad).clamp(0, source.height - 1);
+    final cropRight = (maxX + pad).clamp(0, source.width - 1);
+    final cropBottom = (maxY + pad).clamp(0, source.height - 1);
+
+    return img.copyCrop(
+      source,
+      x: cropX,
+      y: cropY,
+      width: (cropRight - cropX) + 1,
+      height: (cropBottom - cropY) + 1,
+    );
   }
 
   Future<Uint8List> _normalizeMaxDimensionPng(Uint8List rawBytes) async {
