@@ -287,6 +287,125 @@ public class GarmentService : IGarmentService
             processedResult.Sha256Hex);
     }
 
+    public async Task<ExtractCleanGarmentResponse> ExtractCleanGarmentAsync(
+        Guid userId,
+        Stream originalStream,
+        Stream? fallbackCutoutStream,
+        bool includeAnalysis,
+        CancellationToken cancellationToken = default)
+    {
+        var originalResult = await _imageProcessor.ValidateAndStripExifAsync(
+            originalStream,
+            preserveTransparency: false,
+            cancellationToken: cancellationToken);
+
+        ProcessedImageResult? processedResult = null;
+        string method = "original_fallback";
+
+        // 1. Try Gemini image extraction first (removes person/body/clutter -> isolated garment on #FFFFFF)
+        await _quota.EnsureAndConsumeQuotaAsync(userId, AiOperationType.AnalyzeGarment, cancellationToken);
+        var aiStudioBytes = await _gemini.ExtractIsolatedGarmentAsync(
+            originalResult.CleanImageBytes,
+            originalResult.ContentType,
+            cancellationToken);
+
+        if (aiStudioBytes is { Length: > 0 })
+        {
+            processedResult = await _imageProcessor.KeyOutStudioBackgroundToPngAsync(aiStudioBytes, cancellationToken);
+            method = "gemini_image";
+        }
+        else if (fallbackCutoutStream is not null && fallbackCutoutStream.CanRead)
+        {
+            // 2. Keep on-device ML Kit transparent cutout if client provided one
+            processedResult = await _imageProcessor.ValidateAndStripExifAsync(
+                fallbackCutoutStream,
+                preserveTransparency: true,
+                cancellationToken: cancellationToken);
+            method = "mlkit_cutout";
+        }
+        else
+        {
+            // 3. Smart bounding-box crop using Gemini Vision so people/room surroundings are trimmed out
+            var bbox = await _gemini.DetectGarmentBoundingBoxAsync(
+                originalResult.CleanImageBytes,
+                originalResult.ContentType,
+                cancellationToken);
+            if (bbox.HasValue)
+            {
+                processedResult = await _imageProcessor.CropToNormalizedBoxAsync(
+                    originalResult.CleanImageBytes,
+                    bbox.Value.YMin,
+                    bbox.Value.XMin,
+                    bbox.Value.YMax,
+                    bbox.Value.XMax,
+                    preserveTransparency: true,
+                    cancellationToken: cancellationToken);
+                method = "bbox_crop";
+            }
+            else
+            {
+                processedResult = originalResult;
+            }
+        }
+
+        var idPrefix = $"users/{userId:N}/garments/{Guid.NewGuid():N}";
+        var originalUrl = await _storage.UploadAsync(
+            $"{idPrefix}_original.{originalResult.FileExtension}",
+            originalResult.CleanImageBytes,
+            originalResult.ContentType,
+            cancellationToken);
+
+        var processedUrl = await _storage.UploadAsync(
+            $"{idPrefix}_processed.{processedResult.FileExtension}",
+            processedResult.CleanImageBytes,
+            processedResult.ContentType,
+            cancellationToken);
+
+        var thumbUrl = await _storage.UploadAsync(
+            $"{idPrefix}_thumb.{processedResult.FileExtension}",
+            processedResult.ThumbnailBytes,
+            processedResult.ContentType,
+            cancellationToken);
+
+        GarmentAnalysisDto? analysis = null;
+        if (includeAnalysis)
+        {
+            var cached = await _db.GarmentAnalysisCaches
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.ImageSha256 == processedResult.Sha256Hex, cancellationToken);
+            if (cached is not null)
+            {
+                analysis = JsonSerializer.Deserialize<GarmentAnalysisDto>(cached.AnalysisJson);
+                if (analysis is not null) analysis = analysis with { FromCache = true };
+            }
+
+            if (analysis is null)
+            {
+                analysis = await _gemini.AnalyzeGarmentAsync(
+                    processedResult.CleanImageBytes,
+                    processedResult.ContentType,
+                    cancellationToken);
+
+                _db.GarmentAnalysisCaches.Add(new GarmentAnalysisCache
+                {
+                    ImageSha256 = processedResult.Sha256Hex,
+                    AnalysisJson = JsonSerializer.Serialize(analysis with { FromCache = false }),
+                    ModelName = _modelName
+                });
+                try { await _db.SaveChangesAsync(cancellationToken); } catch (DbUpdateException) { }
+            }
+        }
+
+        return new ExtractCleanGarmentResponse(
+            processedUrl,
+            originalUrl,
+            processedUrl,
+            thumbUrl,
+            processedResult.Sha256Hex,
+            method,
+            analysis);
+    }
+
     public async Task<GarmentAnalysisDto> AnalyzeImageAsync(
         Guid userId,
         Stream imageStream,

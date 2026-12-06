@@ -50,6 +50,7 @@ public interface IGarmentService
     Task DeleteAsync(Guid userId, Guid garmentId, CancellationToken cancellationToken = default);
     Task<(string ImageUrl, string ThumbnailUrl, string Sha256)> UploadGarmentImageAsync(Guid userId, Stream imageStream, string fileName, CancellationToken cancellationToken = default);
     Task<UploadGarmentImagePairResponse> UploadGarmentImagePairAsync(Guid userId, Stream? originalStream, Stream processedStream, CancellationToken cancellationToken = default);
+    Task<ExtractCleanGarmentResponse> ExtractCleanGarmentAsync(Guid userId, Stream originalStream, Stream? fallbackCutoutStream, bool includeAnalysis, CancellationToken cancellationToken = default);
     Task<GarmentAnalysisDto> AnalyzeImageAsync(Guid userId, Stream imageStream, string contentType, CancellationToken cancellationToken = default);
 }
 
@@ -121,6 +122,16 @@ public interface IGeminiService
         IReadOnlyList<string> detectedItems,
         string language,
         CancellationToken cancellationToken = default);
+
+    Task<byte[]?> ExtractIsolatedGarmentAsync(
+        byte[] cleanImageBytes,
+        string mimeType,
+        CancellationToken cancellationToken = default);
+
+    Task<(int YMin, int XMin, int YMax, int XMax)?> DetectGarmentBoundingBoxAsync(
+        byte[] cleanImageBytes,
+        string mimeType,
+        CancellationToken cancellationToken = default);
 }
 
 public record RawOutfitSuggestion(string Name, List<Guid> ItemIds, string Reason);
@@ -172,6 +183,19 @@ public interface IImageProcessor
     Task<ProcessedImageResult> ValidateAndStripExifAsync(
         Stream inputStream,
         int maxBytes = 8 * 1024 * 1024,
+        bool preserveTransparency = false,
+        CancellationToken cancellationToken = default);
+
+    Task<ProcessedImageResult> KeyOutStudioBackgroundToPngAsync(
+        byte[] studioImageBytes,
+        CancellationToken cancellationToken = default);
+
+    Task<ProcessedImageResult> CropToNormalizedBoxAsync(
+        byte[] imageBytes,
+        int yMin,
+        int xMin,
+        int yMax,
+        int xMax,
         bool preserveTransparency = false,
         CancellationToken cancellationToken = default);
 }

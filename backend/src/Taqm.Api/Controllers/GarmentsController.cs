@@ -120,6 +120,32 @@ public class GarmentsController : ControllerBase
         return Ok(result);
     }
 
+    [HttpPost("extract-clean")]
+    [EnableRateLimiting("ai")]
+    [RequestSizeLimit(16 * 1024 * 1024)]
+    [ProducesResponseType(typeof(ExtractCleanGarmentResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExtractCleanGarment(
+        IFormFile originalFile,
+        IFormFile? processedFile,
+        [FromForm] bool includeAnalysis = true,
+        CancellationToken ct = default)
+    {
+        if (originalFile is null || originalFile.Length == 0)
+            return BadRequest(new ProblemDetails { Title = "missing_file", Detail = "An original garment image file is required." });
+
+        await using var originalStream = originalFile.OpenReadStream();
+        await using var fallbackStream = processedFile is { Length: > 0 } ? processedFile.OpenReadStream() : null;
+
+        var result = await _garments.ExtractCleanGarmentAsync(
+            _currentUser.RequiredUserId,
+            originalStream,
+            fallbackStream,
+            includeAnalysis,
+            ct);
+
+        return Ok(result);
+    }
+
     [HttpPost("analyze")]
     [EnableRateLimiting("ai")]
     [RequestSizeLimit(8 * 1024 * 1024)]

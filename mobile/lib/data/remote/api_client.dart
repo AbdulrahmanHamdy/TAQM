@@ -248,6 +248,53 @@ class TaqmApiClient {
     }
   }
 
+  Future<
+      ({
+        String imageUrl,
+        String originalImageUrl,
+        String processedImageUrl,
+        String thumbnailUrl,
+        String sha256,
+        String extractionMethod,
+        GarmentAnalysisResult? analysis,
+      })> extractCleanGarment({
+    required File originalFile,
+    File? processedFile,
+    bool includeAnalysis = true,
+  }) async {
+    try {
+      final map = <String, dynamic>{
+        'originalFile': await MultipartFile.fromFile(
+          originalFile.path,
+          filename: originalFile.uri.pathSegments.last,
+        ),
+        'includeAnalysis': includeAnalysis.toString(),
+      };
+      if (processedFile != null && processedFile.existsSync()) {
+        map['processedFile'] = await MultipartFile.fromFile(
+          processedFile.path,
+          filename: processedFile.uri.pathSegments.last,
+        );
+      }
+      final form = FormData.fromMap(map);
+      final resp = await dio.post<Map<String, dynamic>>('/garments/extract-clean', data: form);
+      final data = resp.data!;
+      final proc = (data['processedImageUrl'] as String?) ?? (data['imageUrl'] as String);
+      final rawAnalysis = data['analysis'] as Map<String, dynamic>?;
+      return (
+        imageUrl: data['imageUrl'] as String,
+        originalImageUrl: (data['originalImageUrl'] as String?) ?? proc,
+        processedImageUrl: proc,
+        thumbnailUrl: (data['thumbnailUrl'] as String?) ?? '',
+        sha256: (data['sha256'] as String?) ?? '',
+        extractionMethod: (data['extractionMethod'] as String?) ?? 'mlkit_cutout',
+        analysis: rawAnalysis != null ? GarmentAnalysisResult.fromJson(rawAnalysis) : null,
+      );
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   Future<GarmentAnalysisResult> analyzeGarmentImage(File imageFile) async {
     try {
       final form = FormData.fromMap({

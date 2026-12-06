@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:taqm_mobile/core/constants/app_config.dart';
 import 'package:taqm_mobile/core/widgets/tailor_widgets.dart';
 import 'package:taqm_mobile/data/models/taqm_models.dart';
 import 'package:taqm_mobile/features/closet/presentation/batch_upload_screen.dart';
@@ -28,6 +30,10 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
 
   File? _processedFile;
   File? _originalFile;
+  String? _preUploadedImageUrl;
+  String? _preUploadedOrigUrl;
+  String? _preUploadedProcUrl;
+  String? _preUploadedThumbUrl;
   String _colorHex = '#8999AC';
   GarmentCategory _category = GarmentCategory.tops;
   Set<String> _seasons = {'AllSeason'};
@@ -68,6 +74,10 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
       setState(() {
         _processedFile = processed.file;
         _originalFile = processed.originalFile;
+        _preUploadedImageUrl = null;
+        _preUploadedOrigUrl = null;
+        _preUploadedProcUrl = null;
+        _preUploadedThumbUrl = null;
         _colorHex = processed.dominantColorHex;
         _colorCtrl.text = processed.dominantColorName;
       });
@@ -77,20 +87,31 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
       if (auth.isAuthenticated && online) {
         setState(() => _statusText = l10n.analyzingWithAi);
         try {
-          final analysis = await ref.read(apiClientProvider).analyzeGarmentImage(processed.file);
+          final extracted = await ref.read(apiClientProvider).extractCleanGarment(
+                originalFile: processed.originalFile,
+                processedFile: processed.file,
+                includeAnalysis: true,
+              );
           if (mounted) {
             setState(() {
-              _category = analysis.category;
-              _subTypeCtrl.text = analysis.subType;
-              _colorCtrl.text = analysis.primaryColor;
-              _colorHex = analysis.primaryColorHex;
-              _secondaryColors = analysis.secondaryColors;
-              _patternCtrl.text = analysis.pattern;
-              _seasons = analysis.seasons.toSet();
-              _formality = analysis.formality;
-              _styleTags = analysis.styleTags;
-              if (_nameCtrl.text.trim().isEmpty) {
-                _nameCtrl.text = '${analysis.primaryColor} ${analysis.subType}';
+              _preUploadedImageUrl = extracted.imageUrl;
+              _preUploadedOrigUrl = extracted.originalImageUrl;
+              _preUploadedProcUrl = extracted.processedImageUrl;
+              _preUploadedThumbUrl = extracted.thumbnailUrl;
+              final analysis = extracted.analysis;
+              if (analysis != null) {
+                _category = analysis.category;
+                _subTypeCtrl.text = analysis.subType;
+                _colorCtrl.text = analysis.primaryColor;
+                _colorHex = analysis.primaryColorHex;
+                _secondaryColors = analysis.secondaryColors;
+                _patternCtrl.text = analysis.pattern;
+                _seasons = analysis.seasons.toSet();
+                _formality = analysis.formality;
+                _styleTags = analysis.styleTags;
+                if (_nameCtrl.text.trim().isEmpty) {
+                  _nameCtrl.text = '${analysis.primaryColor} ${analysis.subType}';
+                }
               }
             });
           }
@@ -124,17 +145,16 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
     setState(() => _isSaving = true);
 
     try {
-      String remoteUrl = '';
-      String? origUrl;
-      String? procUrl;
-      String? thumbUrl;
+      String remoteUrl = _preUploadedImageUrl ?? '';
+      String? origUrl = _preUploadedOrigUrl;
+      String? procUrl = _preUploadedProcUrl;
+      String? thumbUrl = _preUploadedThumbUrl;
 
       final auth = ref.read(authProvider);
       final online = await ref.read(syncServiceProvider).isOnline();
 
-      // Upload both original & transparent processed PNG pair immediately when online
-      // so images never depend on local temporary paths across restarts/reinstalls.
-      if (auth.isAuthenticated && online && _processedFile != null) {
+      // Upload both original & transparent processed PNG pair if not already extracted server-side
+      if (remoteUrl.isEmpty && auth.isAuthenticated && online && _processedFile != null) {
         try {
           final uploaded = await ref.read(apiClientProvider).uploadGarmentImagePair(
                 processedFile: _processedFile!,
@@ -241,7 +261,24 @@ class _AddGarmentSheetState extends ConsumerState<AddGarmentSheet> {
                 padding: const EdgeInsets.all(14),
                 child: Column(
                   children: [
-                    if (_processedFile != null)
+                    if (_preUploadedProcUrl != null && _preUploadedProcUrl!.isNotEmpty)
+                      Container(
+                        height: 180,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: cs.secondaryContainer.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        padding: const EdgeInsets.all(10),
+                        child: CachedNetworkImage(
+                          imageUrl: AppConfig.resolveImageUrl(_preUploadedProcUrl!),
+                          fit: BoxFit.contain,
+                          errorWidget: (_, _, _) => _processedFile != null
+                              ? Image.file(_processedFile!, fit: BoxFit.contain)
+                              : const SizedBox.shrink(),
+                        ),
+                      )
+                    else if (_processedFile != null)
                       Container(
                         height: 180,
                         width: double.infinity,

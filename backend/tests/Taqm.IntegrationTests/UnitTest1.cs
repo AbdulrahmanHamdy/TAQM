@@ -330,4 +330,42 @@ public class AuthAndGarmentEndpointTests : IClassFixture<TaqmWebApplicationFacto
         improved.Replacements.Should().NotContain(r => r.GarmentId == strangerGarment.Id);
         improved.ImprovedOutfitItemIds.Should().ContainSingle(id => id == myTop.Id);
     }
+
+    [Fact]
+    public async Task ExtractCleanGarment_UsesGeminiStudioCutoutAndPreservesPngTransparency()
+    {
+        var (client, _) = await CreateAuthenticatedClientAsync("extractclean");
+
+        byte[] studioWhiteShirt;
+        using (var bmp = new SkiaSharp.SKBitmap(64, 64))
+        {
+            bmp.Erase(new SkiaSharp.SKColor(255, 255, 255));
+            for (var y = 14; y < 50; y++)
+                for (var x = 14; x < 50; x++)
+                    bmp.SetPixel(x, y, new SkiaSharp.SKColor(30, 60, 90));
+            using var img = SkiaSharp.SKImage.FromBitmap(bmp);
+            studioWhiteShirt = img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray();
+        }
+
+        _factory.GeminiMock
+            .Setup(g => g.ExtractIsolatedGarmentAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(studioWhiteShirt);
+        _factory.GeminiMock
+            .Setup(g => g.AnalyzeGarmentAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GarmentAnalysisDto("Tops", "Shirt", "Navy", "#1E3C5A", new List<string>(), "Solid", new List<string> { "AllSeason" }, 3, new List<string>(), false));
+
+        using var form = new MultipartFormDataContent();
+        var orig = new ByteArrayContent(studioWhiteShirt);
+        orig.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(orig, "originalFile", "wearing.png");
+        form.Add(new StringContent("true"), "includeAnalysis");
+
+        var resp = await client.PostAsync("/api/v1/garments/extract-clean", form);
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var result = await resp.Content.ReadFromJsonAsync<ExtractCleanGarmentResponse>();
+        result!.ExtractionMethod.Should().Be("gemini_image");
+        result.ProcessedImageUrl.Should().EndWith(".png");
+        result.Analysis.Should().NotBeNull();
+        result.Analysis!.SubType.Should().Be("Shirt");
+    }
 }

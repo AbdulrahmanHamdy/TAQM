@@ -221,7 +221,7 @@ class _BatchUploadScreenState extends ConsumerState<BatchUploadScreen> {
       item.processedFile = procFile;
       item.originalFile = origFile;
 
-      // 3. Analyze garment attributes via backend Gemini (if online & signed in)
+      // 3, 4 & 5. Extract clean garment (server AI + ML Kit fallback), analyze & upload permanently
       var category = GarmentCategory.tops;
       var subType = 'Piece';
       var pattern = 'Solid';
@@ -229,37 +229,47 @@ class _BatchUploadScreenState extends ConsumerState<BatchUploadScreen> {
       var formality = 3;
       var secondaryColors = <String>[];
       var styleTags = <String>[];
+      String remoteUrl = '';
+      String? origUrl;
+      String? procUrl;
+      String? thumbUrl;
 
       if (isAuthenticated && isOnline) {
         if (mounted) {
           setState(() => item.status = BatchItemStatus.analyzing);
         }
         try {
-          final GarmentAnalysisResult analysis = await api.analyzeGarmentImage(procFile);
-          category = analysis.category;
-          subType = analysis.subType;
-          colorName = analysis.primaryColor;
-          colorHex = analysis.primaryColorHex;
-          secondaryColors = analysis.secondaryColors;
-          pattern = analysis.pattern;
-          seasons = analysis.seasons;
-          formality = analysis.formality;
-          styleTags = analysis.styleTags;
+          final extracted = await api.extractCleanGarment(
+            originalFile: origFile,
+            processedFile: procFile,
+            includeAnalysis: true,
+          );
+          remoteUrl = extracted.imageUrl;
+          origUrl = extracted.originalImageUrl;
+          procUrl = extracted.processedImageUrl;
+          thumbUrl = extracted.thumbnailUrl;
+          final GarmentAnalysisResult? analysis = extracted.analysis;
+          if (analysis != null) {
+            category = analysis.category;
+            subType = analysis.subType;
+            colorName = analysis.primaryColor;
+            colorHex = analysis.primaryColorHex;
+            secondaryColors = analysis.secondaryColors;
+            pattern = analysis.pattern;
+            seasons = analysis.seasons;
+            formality = analysis.formality;
+            styleTags = analysis.styleTags;
+          }
         } catch (_) {
           // Graceful fallback to local color extraction if quota/network hits issue.
         }
       }
 
-      // 4 & 5. Upload permanent original + processed PNG pair & save record
       if (mounted) {
         setState(() => item.status = BatchItemStatus.saving);
       }
 
-      String remoteUrl = '';
-      String? origUrl;
-      String? procUrl;
-      String? thumbUrl;
-      if (isAuthenticated && isOnline) {
+      if (remoteUrl.isEmpty && isAuthenticated && isOnline) {
         final uploaded = await api.uploadGarmentImagePair(
           processedFile: procFile,
           originalFile: origFile,

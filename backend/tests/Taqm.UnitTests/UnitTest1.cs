@@ -232,4 +232,33 @@ public class ImageProcessorTests
         using var thumbBmp = SKBitmap.Decode(result.ThumbnailBytes);
         thumbBmp.GetPixel(2, 2).Alpha.Should().Be(0);
     }
+
+    [Fact]
+    public async Task KeyOutStudioBackgroundToPng_RemovesOuterWhiteWhilePreservingCreamInterior()
+    {
+        using var bmp = new SKBitmap(80, 80, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+        bmp.Erase(new SKColor(255, 255, 255, 255)); // Pure white studio background
+        // Dark shirt border + near-white/cream interior sealed inside
+        for (var y = 16; y < 64; y++)
+        {
+            for (var x = 16; x < 64; x++)
+            {
+                var isEdge = y is 16 or 63 || x is 16 or 63;
+                bmp.SetPixel(x, y, isEdge
+                    ? new SKColor(200, 192, 178, 255) // Cream hem edge
+                    : new SKColor(246, 244, 240, 255)); // Very light cream center
+            }
+        }
+
+        using var img = SKImage.FromBitmap(bmp);
+        using var encoded = img.Encode(SKEncodedImageFormat.Png, 100);
+
+        var sut = new ImageProcessor();
+        var result = await sut.KeyOutStudioBackgroundToPngAsync(encoded.ToArray());
+
+        result.ContentType.Should().Be("image/png");
+        using var outBmp = SKBitmap.Decode(result.CleanImageBytes);
+        outBmp.GetPixel(0, 0).Alpha.Should().Be(0); // Outer white removed cleanly
+        outBmp.GetPixel(outBmp.Width / 2, outBmp.Height / 2).Alpha.Should().Be(255); // Interior garment stayed opaque!
+    }
 }

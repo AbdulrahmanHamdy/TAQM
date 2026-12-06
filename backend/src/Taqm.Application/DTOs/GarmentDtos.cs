@@ -78,6 +78,15 @@ public record UploadGarmentImagePairResponse(
     string ThumbnailUrl,
     string Sha256);
 
+public record ExtractCleanGarmentResponse(
+    string ImageUrl,
+    string OriginalImageUrl,
+    string ProcessedImageUrl,
+    string ThumbnailUrl,
+    string Sha256,
+    string ExtractionMethod,
+    GarmentAnalysisDto? Analysis);
+
 public record GarmentFilterQuery(
     GarmentCategory? Category = null,
     string? Color = null,

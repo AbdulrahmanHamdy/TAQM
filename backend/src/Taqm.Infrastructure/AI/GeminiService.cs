@@ -16,8 +16,9 @@ public class GeminiService : IGeminiService
 {
     private readonly HttpClient _http;
     private readonly ILogger<GeminiService> _logger;
-    private readonly string _apiKey;
+    private readonly List<string> _apiKeys;
     private readonly string _model;
+    private readonly string _imageModel;
     private readonly string _baseUrl;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -29,8 +30,23 @@ public class GeminiService : IGeminiService
     {
         _http = http;
         _logger = logger;
-        _apiKey = configuration["Gemini:ApiKey"] ?? string.Empty;
+
+        var keys = new List<string>();
+        var singleKey = configuration["Gemini:ApiKey"];
+        if (!string.IsNullOrWhiteSpace(singleKey) && !singleKey.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase))
+            keys.Add(singleKey.Trim());
+
+        var arrayKeys = configuration.GetSection("Gemini:ApiKeys").Get<string[]>();
+        if (arrayKeys is not null)
+            keys.AddRange(arrayKeys.Where(k => !string.IsNullOrWhiteSpace(k)).Select(k => k.Trim()));
+
+        var joinedKeys = configuration["Gemini:ApiKeysCsv"];
+        if (!string.IsNullOrWhiteSpace(joinedKeys))
+            keys.AddRange(joinedKeys.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+        _apiKeys = keys.Distinct().ToList();
         _model = configuration["Gemini:Model"] ?? "gemini-2.5-flash";
+        _imageModel = configuration["Gemini:ImageModel"] ?? "gemini-2.5-flash-image";
         _baseUrl = (configuration["Gemini:BaseUrl"] ?? "https://generativelanguage.googleapis.com/v1beta").TrimEnd('/');
     }
 
@@ -457,75 +473,220 @@ public class GeminiService : IGeminiService
             outfitIds);
     }
 
+    public async Task<byte[]?> ExtractIsolatedGarmentAsync(
+        byte[] cleanImageBytes,
+        string mimeType,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+
+        var payload = new
+        {
+            contents = new[]
+            {
+                new
+                {
+                    parts = new object[]
+                    {
+                        new
+                        {
+                            text = "Extract ONLY the single primary clothing garment from this photo. Remove any person, body, hands, face, mannequin, hanger, and background completely. Present ONLY that isolated garment neatly laid flat from the front (editorial catalog flat-lay) preserving its exact color, fabric, buttons, seams, and pattern, centered on a solid pure white (#FFFFFF) background with no cast shadows or extra items."
+                        },
+                        new
+                        {
+                            inlineData = new
+                            {
+                                mimeType,
+                                data = Convert.ToBase64String(cleanImageBytes)
+                            }
+                        }
+                    }
+                }
+            },
+            generationConfig = new
+            {
+                responseModalities = new[] { "IMAGE" }
+            }
+        };
+
+        try
+        {
+            var doc = await SendJsonWithRetryAsync(_imageModel, payload, cancellationToken);
+            var candidates = doc.GetProperty("candidates");
+            if (candidates.GetArrayLength() == 0) return null;
+
+            foreach (var part in candidates[0].GetProperty("content").GetProperty("parts").EnumerateArray())
+            {
+                if (part.TryGetProperty("inlineData", out var inlineData) &&
+                    inlineData.TryGetProperty("data", out var dataProp))
+                {
+                    var b64 = dataProp.GetString();
+                    if (!string.IsNullOrWhiteSpace(b64))
+                        return Convert.FromBase64String(b64);
+                }
+            }
+            return null;
+        }
+        catch (ExternalServiceException ex) when (ex.StatusCode is 429 or 404 or 403 or 503)
+        {
+            _logger.LogInformation("Gemini image extraction unavailable (HTTP {Status}); falling back to bounding-box/ML Kit segmentation.", ex.StatusCode);
+            return null;
+        }
+    }
+
+    public async Task<(int YMin, int XMin, int YMax, int XMax)?> DetectGarmentBoundingBoxAsync(
+        byte[] cleanImageBytes,
+        string mimeType,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+
+        var payload = new
+        {
+            systemInstruction = new
+            {
+                parts = new[]
+                {
+                    new
+                    {
+                        text = "Locate the bounding box of ONLY the primary single clothing garment in the photo, tightly framing the garment itself and excluding face, head, or surrounding background clutter. Coordinates are normalized integers 0..1000."
+                    }
+                }
+            },
+            contents = new[]
+            {
+                new
+                {
+                    parts = new object[]
+                    {
+                        new { text = "Return tight bounding box [ymin, xmin, ymax, xmax] (0..1000) for the main garment." },
+                        new
+                        {
+                            inlineData = new
+                            {
+                                mimeType,
+                                data = Convert.ToBase64String(cleanImageBytes)
+                            }
+                        }
+                    }
+                }
+            },
+            generationConfig = new
+            {
+                temperature = 0.1,
+                responseMimeType = "application/json",
+                responseSchema = new
+                {
+                    type = "OBJECT",
+                    properties = new
+                    {
+                        yMin = new { type = "INTEGER" },
+                        xMin = new { type = "INTEGER" },
+                        yMax = new { type = "INTEGER" },
+                        xMax = new { type = "INTEGER" }
+                    },
+                    required = new[] { "yMin", "xMin", "yMax", "xMax" }
+                }
+            }
+        };
+
+        try
+        {
+            var jsonText = await SendWithRetryAsync(payload, cancellationToken);
+            var box = DeserializeCleaned<GeminiBoundingBoxPayload>(jsonText);
+            if (box is null || box.YMax <= box.YMin + 20 || box.XMax <= box.XMin + 20)
+                return null;
+            return (
+                Math.Clamp(box.YMin, 0, 950),
+                Math.Clamp(box.XMin, 0, 950),
+                Math.Clamp(box.YMax, 50, 1000),
+                Math.Clamp(box.XMax, 50, 1000));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private async Task<string> SendWithRetryAsync(object payload, CancellationToken cancellationToken)
     {
-        var endpoint = $"{_baseUrl}/models/{_model}:generateContent";
-        var delaysMs = new[] { 800, 1800, 3500 };
+        var doc = await SendJsonWithRetryAsync(_model, payload, cancellationToken);
+        var text = doc
+            .GetProperty("candidates")[0]
+            .GetProperty("content")
+            .GetProperty("parts")[0]
+            .GetProperty("text")
+            .GetString();
 
-        for (var attempt = 0; attempt <= delaysMs.Length; attempt++)
+        if (string.IsNullOrWhiteSpace(text))
+            throw new ExternalServiceException("Gemini returned an empty response.", 502);
+
+        return text;
+    }
+
+    private async Task<JsonElement> SendJsonWithRetryAsync(string modelName, object payload, CancellationToken cancellationToken)
+    {
+        var endpoint = $"{_baseUrl}/models/{modelName}:generateContent";
+        var delaysMs = new[] { 600, 1500 };
+        var bodyJson = JsonSerializer.Serialize(payload);
+        var lastStatus = 503;
+
+        foreach (var apiKey in _apiKeys)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            request.Headers.Add("x-goog-api-key", _apiKey);
-            request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-
-            HttpResponseMessage response;
-            try
+            for (var attempt = 0; attempt <= delaysMs.Length; attempt++)
             {
-                response = await _http.SendAsync(request, cancellationToken);
+                using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+                request.Headers.Add("x-goog-api-key", apiKey);
+                request.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
+
+                HttpResponseMessage response;
+                try
+                {
+                    response = await _http.SendAsync(request, cancellationToken);
+                }
+                catch (HttpRequestException ex) when (attempt < delaysMs.Length)
+                {
+                    _logger.LogWarning(ex, "Transient HTTP error calling Gemini (attempt {Attempt}).", attempt + 1);
+                    await Task.Delay(delaysMs[attempt], cancellationToken);
+                    continue;
+                }
+                catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested && attempt < delaysMs.Length)
+                {
+                    _logger.LogWarning(ex, "Timeout calling Gemini (attempt {Attempt}).", attempt + 1);
+                    await Task.Delay(delaysMs[attempt], cancellationToken);
+                    continue;
+                }
+
+                if (response.IsSuccessStatusCode)
+                    return await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+
+                lastStatus = (int)response.StatusCode;
+                // Immediately rotate to next API key if quota/auth/model limit hit on this key.
+                if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+                {
+                    _logger.LogWarning("Gemini model {Model} returned HTTP {StatusCode} on current key; rotating if another key exists.", modelName, lastStatus);
+                    break;
+                }
+
+                if (lastStatus >= 500 && attempt < delaysMs.Length)
+                {
+                    await Task.Delay(delaysMs[attempt], cancellationToken);
+                    continue;
+                }
+
+                break;
             }
-            catch (HttpRequestException ex) when (attempt < delaysMs.Length)
-            {
-                _logger.LogWarning(ex, "Transient HTTP error calling Gemini (attempt {Attempt}).", attempt + 1);
-                await Task.Delay(delaysMs[attempt], cancellationToken);
-                continue;
-            }
-            catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested && attempt < delaysMs.Length)
-            {
-                _logger.LogWarning(ex, "Timeout calling Gemini (attempt {Attempt}).", attempt + 1);
-                await Task.Delay(delaysMs[attempt], cancellationToken);
-                continue;
-            }
-
-            if (response.IsSuccessStatusCode)
-            {
-                var doc = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
-                var text = doc
-                    .GetProperty("candidates")[0]
-                    .GetProperty("content")
-                    .GetProperty("parts")[0]
-                    .GetProperty("text")
-                    .GetString();
-
-                if (string.IsNullOrWhiteSpace(text))
-                    throw new ExternalServiceException("Gemini returned an empty response.", 502);
-
-                return text;
-            }
-
-            var status = (int)response.StatusCode;
-            var retryable = response.StatusCode == HttpStatusCode.TooManyRequests || status >= 500;
-            if (retryable && attempt < delaysMs.Length)
-            {
-                _logger.LogWarning("Gemini returned HTTP {StatusCode}; backing off before retry {Attempt}.", status, attempt + 1);
-                await Task.Delay(delaysMs[attempt], cancellationToken);
-                continue;
-            }
-
-            var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
-            _logger.LogError("Gemini API failed with status {StatusCode}: {Body}", status, errorBody.Length > 400 ? errorBody[..400] : errorBody);
-
-            if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                throw new ExternalServiceException("AI styling service is busy right now. Please try again in a moment.", 429);
-
-            throw new ExternalServiceException("AI service returned an error. Please try again shortly.", 503);
         }
 
-        throw new ExternalServiceException("AI service is temporarily unavailable.", 503);
+        if (lastStatus == (int)HttpStatusCode.TooManyRequests)
+            throw new ExternalServiceException("AI styling service quota is currently busy. Please try again in a moment.", 429);
+
+        throw new ExternalServiceException("AI service returned an error. Please try again shortly.", lastStatus >= 400 ? lastStatus : 503);
     }
 
     private void EnsureConfigured()
     {
-        if (string.IsNullOrWhiteSpace(_apiKey) || _apiKey.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase))
+        if (_apiKeys.Count == 0)
             throw new ExternalServiceException("Gemini API key is not configured on this server.", 503);
     }
 
@@ -607,5 +768,13 @@ public class GeminiService : IGeminiService
         public string? ReplacesItem { get; set; }
         public string? Category { get; set; }
         public string? Reason { get; set; }
+    }
+
+    private sealed class GeminiBoundingBoxPayload
+    {
+        public int YMin { get; set; }
+        public int XMin { get; set; }
+        public int YMax { get; set; }
+        public int XMax { get; set; }
     }
 }
