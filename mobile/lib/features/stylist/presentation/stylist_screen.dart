@@ -347,7 +347,7 @@ class _FlatLayOutfitCard extends StatelessWidget {
           const SizedBox(height: 12),
           FlatLayOutfitView(
             items: arranged,
-            height: 225,
+            height: 290,
             interactive: false,
             onSelectItem: (item) => onInspectPiece(item.garmentId),
           ),

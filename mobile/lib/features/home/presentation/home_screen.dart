@@ -173,7 +173,7 @@ class HomeScreen extends ConsumerWidget {
                                 .whereType<GarmentModel>()
                                 .toList(),
                           ),
-                    height: 205,
+                    height: 265,
                     interactive: false,
                   ),
                   const SizedBox(height: 12),

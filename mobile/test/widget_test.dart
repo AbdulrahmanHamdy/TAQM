@@ -115,6 +115,55 @@ void main() {
       expect(bottomPos.positionY, lessThan(shoesPos.positionY));
       expect(bagPos.positionX, greaterThan(0.5));
     });
+
+    testWidgets('FlatLayOutfitView displays bottom color combo pill like Cream + Navy', (tester) async {
+      final now = DateTime.now().toUtc();
+      final creamTop = GarmentModel(
+        id: 'c1',
+        name: 'Cream Henley',
+        category: GarmentCategory.tops,
+        subType: 'Henley',
+        primaryColor: 'Cream',
+        primaryColorHex: '#EBE5D8',
+        secondaryColors: const [],
+        pattern: 'Solid',
+        seasons: const ['AllSeason'],
+        formality: 3,
+        styleTags: const [],
+        createdAt: now,
+        updatedAt: now,
+      );
+      final navyPants = GarmentModel(
+        id: 'n1',
+        name: 'Navy Chinos',
+        category: GarmentCategory.bottoms,
+        subType: 'Chinos',
+        primaryColor: 'Navy',
+        primaryColorHex: '#1D293D',
+        secondaryColors: const [],
+        pattern: 'Solid',
+        seasons: const ['AllSeason'],
+        formality: 3,
+        styleTags: const [],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TaqmTheme.light(),
+          home: Scaffold(
+            body: FlatLayOutfitView(
+              items: FlatLayLayoutCalculator.arrange([creamTop, navyPants]),
+              height: 320,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      expect(find.text('Cream + Navy'), findsOneWidget);
+    });
   });
 
   group('Localization, RTL, Home, Wardrobe, & Fit Check UI', () {

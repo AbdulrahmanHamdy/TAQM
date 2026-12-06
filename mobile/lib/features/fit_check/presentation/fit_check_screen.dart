@@ -477,7 +477,7 @@ class _FitCheckScreenState extends ConsumerState<FitCheckScreen> {
                               const SizedBox(height: 6),
                               FlatLayOutfitView(
                                 items: FlatLayLayoutCalculator.arrange(improvedGarments),
-                                height: 230,
+                                height: 260,
                                 interactive: false,
                               ),
                             ],

@@ -132,7 +132,7 @@ class WeekPlannerScreen extends ConsumerWidget {
                         const SizedBox(height: 8),
                         FlatLayOutfitView(
                           items: assigned.items,
-                          height: 168,
+                          height: 230,
                           interactive: false,
                         ),
                       ] else
