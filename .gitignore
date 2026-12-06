@@ -86,6 +86,7 @@ GoogleService-Info.plist
 *.log
 logs/
 backend/**/logs/
+backend/**/wwwroot/uploads/
 
 # OS & IDEs
 .DS_Store

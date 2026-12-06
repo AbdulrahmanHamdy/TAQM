@@ -28,13 +28,13 @@ TAQM/
 
 ## Key Features
 
-- **Closet (الدولاب):** Organic moodboard collage, adaptive palette tinted by your closet's colors, camera/gallery capture with on-device ML Kit background removal, Gemini garment tagging, category/color/season/favorite filters.
-- **Build Me an Outfit (ابنيلي طقم):** Free-text occasion + live Open-Meteo weather context -> up to 3 curated outfits validated strictly against garments you own.
-- **Flat-Lay Outfit Canvas:** Drag, scale, rotate, toggle dressmaker mannequin silhouette, and tap any garment to swap with alternatives from your closet.
+- **Home & Fit Check AI:** Calm studio home showcasing Today's Outfit flat-lay, quick wardrobe shortcuts, and **Fit Check AI** (camera/gallery outfit evaluation + real wardrobe replacement suggestions with Before/After flat-lay comparison; Fit Check photos are never stored permanently).
+- **Closet (دولابي):** Clean 2-column wardrobe grid, single & **multi-image batch upload**, camera/gallery capture with on-device ML Kit background removal, permanent cloud storage for both original and alpha-transparent PNG cutouts, Gemini tagging, sorting, and filtering.
+- **Build Me an Outfit & Flat-Lay Studio:** Free-text occasion + live Open-Meteo weather context -> up to 3 outfits displayed as natural **mannequin-free flat-lay compositions** using transparent garments, with drag/swap/recalculate layout and PNG image sharing.
 - **Wear Diary & Stats:** Log daily outfits/pieces, surface pieces unworn for 30+ days, category wear breakdown, and Cost-Per-Wear ranking.
 - **7-Day Week Planner:** Schedule outfits across the upcoming week alongside 7-day Open-Meteo weather forecasts.
-- **Offline-First Sync:** Reads & writes work offline in Drift SQLite with automatic outbox sync to `/api/v1/sync`.
-- **Arabic RTL & English:** Egyptian-friendly Arabic microcopy as primary RTL experience + full English support, Light ("Warm Linen") & Dark ("Night Atelier") themes.
+- **Offline-First Sync:** Reads & writes work offline in Drift SQLite (schema v2) with automatic outbox sync to `/api/v1/sync`.
+- **Arabic RTL & English:** Egyptian-friendly Arabic microcopy as primary RTL experience + full English support, Light ("Warm Off-White") & Dark ("Night Slate") themes.
 
 ## Quick Start
 

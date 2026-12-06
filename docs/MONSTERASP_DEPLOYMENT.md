@@ -54,7 +54,7 @@ Never commit production secrets! Before running `dotnet publish`, generate `back
 ```powershell
 dotnet publish backend/src/Taqm.Api/Taqm.Api.csproj -c Release -o ./publish_out
 ```
-Deploy `./publish_out` using `msdeploy.exe` with the credentials from your `.publishSettings` profile, then verify:
+Deploy `./publish_out` using `msdeploy.exe` with `-skip:Directory=wwwroot\\uploads` so live user uploads on disk are preserved across deployments, then verify:
 - `https://taqm.runasp.net/health` -> `Healthy`
 - `https://taqm.runasp.net/swagger` -> Swagger UI v1
 - `POST https://taqm.runasp.net/api/v1/auth/register` -> `201 Created`
