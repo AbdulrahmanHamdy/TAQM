@@ -102,6 +102,10 @@ namespace Taqm.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("OriginalImageUrl")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
                     b.Property<string>("Pattern")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -116,6 +120,10 @@ namespace Taqm.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("ProcessedImageUrl")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
 
                     b.Property<decimal?>("PurchasePrice")
                         .HasPrecision(18, 2)

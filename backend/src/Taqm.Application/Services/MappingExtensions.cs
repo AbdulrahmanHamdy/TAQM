@@ -28,7 +28,9 @@ public static class MappingExtensions
         g.LastWornAtUtc,
         g.SyncVersion,
         g.CreatedAtUtc,
-        g.UpdatedAtUtc);
+        g.UpdatedAtUtc,
+        g.OriginalImageUrl,
+        g.ProcessedImageUrl);
 
     public static OutfitDto ToDto(this Outfit o) => new(
         o.Id,

@@ -20,6 +20,8 @@ public class Garment : BaseEntity
 
     public string ImageUrl { get; set; } = string.Empty;
     public string? ThumbnailUrl { get; set; }
+    public string? OriginalImageUrl { get; set; }
+    public string? ProcessedImageUrl { get; set; }
     public string? ImageSha256 { get; set; }
 
     public decimal? PurchasePrice { get; set; }

@@ -94,3 +94,13 @@ public class CreateWearLogRequestValidator : AbstractValidator<CreateWearLogRequ
         RuleFor(x => x.Notes).MaximumLength(400).When(x => x.Notes is not null);
     }
 }
+
+public class ImproveOutfitRequestValidator : AbstractValidator<ImproveOutfitRequest>
+{
+    public ImproveOutfitRequestValidator()
+    {
+        RuleFor(x => x.Occasion).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.FitCheckSummary).MaximumLength(1500).When(x => x.FitCheckSummary is not null);
+        RuleFor(x => x.Language).Must(l => l is "ar" or "en");
+    }
+}

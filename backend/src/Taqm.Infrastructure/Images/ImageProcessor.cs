@@ -10,6 +10,7 @@ public class ImageProcessor : IImageProcessor
     public async Task<ProcessedImageResult> ValidateAndStripExifAsync(
         Stream inputStream,
         int maxBytes = 8 * 1024 * 1024,
+        bool preserveTransparency = false,
         CancellationToken cancellationToken = default)
     {
         using var buffer = new MemoryStream();
@@ -41,15 +42,38 @@ public class ImageProcessor : IImageProcessor
 
         using var oriented = ApplyExifOrientation(decoded, codec.EncodedOrigin);
 
-        // Encoding from raw pixel bitmap to WebP inherently strips all EXIF, GPS, XMP, and IPTC metadata.
-        var cleanBytes = EncodeResizedWebp(oriented, maxSide: 1200, quality: 85);
-        var thumbBytes = EncodeResizedWebp(oriented, maxSide: 360, quality: 80);
+        var keepAlphaPng = preserveTransparency || HasMeaningfulAlpha(oriented);
+        // Encoding from raw pixel bitmap strips all EXIF, GPS, XMP, and IPTC metadata.
+        // Transparent background-removed garments are saved as lossless PNG to preserve alpha reliably.
+        var cleanBytes = EncodeResized(oriented, maxSide: 1200, asPng: keepAlphaPng, webpQuality: 85);
+        var thumbBytes = EncodeResized(oriented, maxSide: 360, asPng: keepAlphaPng, webpQuality: 80);
         var shaHex = Convert.ToHexString(SHA256.HashData(cleanBytes)).ToLowerInvariant();
 
-        return new ProcessedImageResult(cleanBytes, thumbBytes, "image/webp", "webp", shaHex);
+        return keepAlphaPng
+            ? new ProcessedImageResult(cleanBytes, thumbBytes, "image/png", "png", shaHex)
+            : new ProcessedImageResult(cleanBytes, thumbBytes, "image/webp", "webp", shaHex);
     }
 
-    private static byte[] EncodeResizedWebp(SKBitmap source, int maxSide, int quality)
+    private static bool HasMeaningfulAlpha(SKBitmap bitmap)
+    {
+        if (bitmap.AlphaType == SKAlphaType.Opaque)
+            return false;
+
+        // Sample grid pixels quickly to check if any pixel has alpha < 250.
+        var stepX = Math.Max(1, bitmap.Width / 24);
+        var stepY = Math.Max(1, bitmap.Height / 24);
+        for (var y = 0; y < bitmap.Height; y += stepY)
+        {
+            for (var x = 0; x < bitmap.Width; x += stepX)
+            {
+                if (bitmap.GetPixel(x, y).Alpha < 250)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private static byte[] EncodeResized(SKBitmap source, int maxSide, bool asPng, int webpQuality)
     {
         var scale = Math.Min(1.0, (double)maxSide / Math.Max(source.Width, source.Height));
         var targetW = Math.Max(1, (int)Math.Round(source.Width * scale));
@@ -59,7 +83,7 @@ public class ImageProcessor : IImageProcessor
         SKBitmap? resized = null;
         if (targetW != source.Width || targetH != source.Height)
         {
-            var destInfo = new SKImageInfo(targetW, targetH, source.ColorType, source.AlphaType);
+            var destInfo = new SKImageInfo(targetW, targetH, SKColorType.Rgba8888, source.AlphaType);
             resized = source.Resize(destInfo, SKSamplingOptions.Default);
             if (resized is not null)
                 target = resized;
@@ -68,7 +92,9 @@ public class ImageProcessor : IImageProcessor
         try
         {
             using var image = SKImage.FromBitmap(target);
-            using var encoded = image.Encode(SKEncodedImageFormat.Webp, quality);
+            using var encoded = asPng
+                ? image.Encode(SKEncodedImageFormat.Png, 100)
+                : image.Encode(SKEncodedImageFormat.Webp, webpQuality);
             return encoded.ToArray();
         }
         finally

@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<IWearLogService, WearLogService>();
         services.AddScoped<IStatsService, StatsService>();
         services.AddScoped<ISyncService, SyncService>();
+        services.AddScoped<IFitCheckService, FitCheckService>();
 
         return services;
     }

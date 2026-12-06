@@ -87,7 +87,37 @@ public class GarmentsController : ControllerBase
         var (imageUrl, thumbUrl, sha256) = await _garments.UploadGarmentImageAsync(
             _currentUser.RequiredUserId, stream, file.FileName, ct);
 
-        return Ok(new { imageUrl, thumbnailUrl = thumbUrl, sha256 });
+        return Ok(new
+        {
+            imageUrl,
+            processedImageUrl = imageUrl,
+            originalImageUrl = imageUrl,
+            thumbnailUrl = thumbUrl,
+            sha256
+        });
+    }
+
+    [HttpPost("upload-pair")]
+    [RequestSizeLimit(16 * 1024 * 1024)]
+    [ProducesResponseType(typeof(UploadGarmentImagePairResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> UploadImagePair(
+        IFormFile processedFile,
+        IFormFile? originalFile,
+        CancellationToken ct)
+    {
+        if (processedFile is null || processedFile.Length == 0)
+            return BadRequest(new ProblemDetails { Title = "missing_file", Detail = "A processed garment image file is required." });
+
+        await using var processedStream = processedFile.OpenReadStream();
+        await using var originalStream = originalFile is { Length: > 0 } ? originalFile.OpenReadStream() : null;
+
+        var result = await _garments.UploadGarmentImagePairAsync(
+            _currentUser.RequiredUserId,
+            originalStream,
+            processedStream,
+            ct);
+
+        return Ok(result);
     }
 
     [HttpPost("analyze")]

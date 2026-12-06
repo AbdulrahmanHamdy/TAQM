@@ -103,8 +103,12 @@ public class GarmentService : IGarmentService
             existing.Seasons = request.Seasons is { Count: > 0 } ? request.Seasons : new() { "AllSeason" };
             existing.Formality = request.Formality;
             existing.StyleTags = request.StyleTags ?? new();
-            existing.ImageUrl = request.ImageUrl;
+            existing.ImageUrl = !string.IsNullOrWhiteSpace(request.ProcessedImageUrl)
+                ? request.ProcessedImageUrl!
+                : request.ImageUrl;
             existing.ThumbnailUrl = request.ThumbnailUrl;
+            existing.OriginalImageUrl = request.OriginalImageUrl ?? existing.OriginalImageUrl;
+            existing.ProcessedImageUrl = request.ProcessedImageUrl ?? existing.ProcessedImageUrl;
             existing.ImageSha256 = request.ImageSha256;
             existing.PurchasePrice = request.PurchasePrice;
             existing.Currency = string.IsNullOrWhiteSpace(request.Currency) ? "EGP" : request.Currency.Trim();
@@ -133,8 +137,12 @@ public class GarmentService : IGarmentService
             Seasons = request.Seasons is { Count: > 0 } ? request.Seasons : new() { "AllSeason" },
             Formality = request.Formality,
             StyleTags = request.StyleTags ?? new(),
-            ImageUrl = request.ImageUrl,
+            ImageUrl = !string.IsNullOrWhiteSpace(request.ProcessedImageUrl)
+                ? request.ProcessedImageUrl!
+                : request.ImageUrl,
             ThumbnailUrl = request.ThumbnailUrl,
+            OriginalImageUrl = request.OriginalImageUrl,
+            ProcessedImageUrl = request.ProcessedImageUrl ?? request.ImageUrl,
             ImageSha256 = request.ImageSha256,
             PurchasePrice = request.PurchasePrice,
             Currency = string.IsNullOrWhiteSpace(request.Currency) ? "EGP" : request.Currency.Trim(),
@@ -169,6 +177,13 @@ public class GarmentService : IGarmentService
         garment.Brand = request.Brand?.Trim();
         garment.Notes = request.Notes?.Trim();
         garment.IsFavorite = request.IsFavorite;
+        if (!string.IsNullOrWhiteSpace(request.OriginalImageUrl))
+            garment.OriginalImageUrl = request.OriginalImageUrl;
+        if (!string.IsNullOrWhiteSpace(request.ProcessedImageUrl))
+        {
+            garment.ProcessedImageUrl = request.ProcessedImageUrl;
+            garment.ImageUrl = request.ProcessedImageUrl!;
+        }
         garment.SyncVersion += 1;
         garment.UpdatedAtUtc = DateTime.UtcNow;
 
@@ -190,6 +205,12 @@ public class GarmentService : IGarmentService
             await _storage.DeleteAsync(garment.ImageUrl, cancellationToken);
         if (!string.IsNullOrWhiteSpace(garment.ThumbnailUrl))
             await _storage.DeleteAsync(garment.ThumbnailUrl, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(garment.OriginalImageUrl) &&
+            !string.Equals(garment.OriginalImageUrl, garment.ImageUrl, StringComparison.OrdinalIgnoreCase))
+            await _storage.DeleteAsync(garment.OriginalImageUrl, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(garment.ProcessedImageUrl) &&
+            !string.Equals(garment.ProcessedImageUrl, garment.ImageUrl, StringComparison.OrdinalIgnoreCase))
+            await _storage.DeleteAsync(garment.ProcessedImageUrl, cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
     }
@@ -200,7 +221,11 @@ public class GarmentService : IGarmentService
         string fileName,
         CancellationToken cancellationToken = default)
     {
-        var processed = await _imageProcessor.ValidateAndStripExifAsync(imageStream, cancellationToken: cancellationToken);
+        var preservePng = fileName.EndsWith(".png", StringComparison.OrdinalIgnoreCase);
+        var processed = await _imageProcessor.ValidateAndStripExifAsync(
+            imageStream,
+            preserveTransparency: preservePng,
+            cancellationToken: cancellationToken);
         var keyBase = $"users/{userId:N}/garments/{Guid.NewGuid():N}";
         var mainKey = $"{keyBase}.{processed.FileExtension}";
         var thumbKey = $"{keyBase}_thumb.{processed.FileExtension}";
@@ -209,6 +234,57 @@ public class GarmentService : IGarmentService
         var thumbUrl = await _storage.UploadAsync(thumbKey, processed.ThumbnailBytes, processed.ContentType, cancellationToken);
 
         return (imageUrl, thumbUrl, processed.Sha256Hex);
+    }
+
+    public async Task<UploadGarmentImagePairResponse> UploadGarmentImagePairAsync(
+        Guid userId,
+        Stream? originalStream,
+        Stream processedStream,
+        CancellationToken cancellationToken = default)
+    {
+        var processedResult = await _imageProcessor.ValidateAndStripExifAsync(
+            processedStream,
+            preserveTransparency: true,
+            cancellationToken: cancellationToken);
+
+        var idPrefix = $"users/{userId:N}/garments/{Guid.NewGuid():N}";
+        var processedKey = $"{idPrefix}_processed.{processedResult.FileExtension}";
+        var thumbKey = $"{idPrefix}_thumb.{processedResult.FileExtension}";
+
+        var processedUrl = await _storage.UploadAsync(
+            processedKey,
+            processedResult.CleanImageBytes,
+            processedResult.ContentType,
+            cancellationToken);
+
+        var thumbUrl = await _storage.UploadAsync(
+            thumbKey,
+            processedResult.ThumbnailBytes,
+            processedResult.ContentType,
+            cancellationToken);
+
+        var originalUrl = processedUrl;
+        if (originalStream is not null && originalStream.CanRead)
+        {
+            var originalResult = await _imageProcessor.ValidateAndStripExifAsync(
+                originalStream,
+                preserveTransparency: false,
+                cancellationToken: cancellationToken);
+
+            var originalKey = $"{idPrefix}_original.{originalResult.FileExtension}";
+            originalUrl = await _storage.UploadAsync(
+                originalKey,
+                originalResult.CleanImageBytes,
+                originalResult.ContentType,
+                cancellationToken);
+        }
+
+        return new UploadGarmentImagePairResponse(
+            processedUrl,
+            originalUrl,
+            processedUrl,
+            thumbUrl,
+            processedResult.Sha256Hex);
     }
 
     public async Task<GarmentAnalysisDto> AnalyzeImageAsync(

@@ -60,6 +60,8 @@ public class TaqmDbContext : DbContext, ITaqmDbContext
             entity.Property(g => g.Notes).HasMaxLength(500);
             entity.Property(g => g.ImageUrl).HasMaxLength(1024).IsRequired();
             entity.Property(g => g.ThumbnailUrl).HasMaxLength(1024);
+            entity.Property(g => g.OriginalImageUrl).HasMaxLength(1024);
+            entity.Property(g => g.ProcessedImageUrl).HasMaxLength(1024);
             entity.Property(g => g.ImageSha256).HasMaxLength(64);
             entity.Property(g => g.PurchasePrice).HasPrecision(18, 2);
 

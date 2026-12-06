@@ -32,5 +32,6 @@ public enum OutfitSlotType
 public enum AiOperationType
 {
     AnalyzeGarment = 1,
-    GenerateOutfits = 2
+    GenerateOutfits = 2,
+    FitCheck = 3
 }

@@ -25,7 +25,9 @@ public record GarmentDto(
     DateTime? LastWornAtUtc,
     long SyncVersion,
     DateTime CreatedAtUtc,
-    DateTime UpdatedAtUtc);
+    DateTime UpdatedAtUtc,
+    string? OriginalImageUrl = null,
+    string? ProcessedImageUrl = null);
 
 public record CreateGarmentRequest(
     Guid? ClientId,
@@ -46,7 +48,9 @@ public record CreateGarmentRequest(
     string? Currency,
     string? Brand,
     string? Notes,
-    bool IsFavorite = false);
+    bool IsFavorite = false,
+    string? OriginalImageUrl = null,
+    string? ProcessedImageUrl = null);
 
 public record UpdateGarmentRequest(
     string Name,
@@ -63,7 +67,16 @@ public record UpdateGarmentRequest(
     string? Currency,
     string? Brand,
     string? Notes,
-    bool IsFavorite);
+    bool IsFavorite,
+    string? OriginalImageUrl = null,
+    string? ProcessedImageUrl = null);
+
+public record UploadGarmentImagePairResponse(
+    string ImageUrl,
+    string OriginalImageUrl,
+    string ProcessedImageUrl,
+    string ThumbnailUrl,
+    string Sha256);
 
 public record GarmentFilterQuery(
     GarmentCategory? Category = null,

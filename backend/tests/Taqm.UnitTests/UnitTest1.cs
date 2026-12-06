@@ -1,10 +1,12 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using SkiaSharp;
 using Taqm.Application.Interfaces;
 using Taqm.Application.Services;
 using Taqm.Domain.Entities;
 using Taqm.Domain.Enums;
+using Taqm.Infrastructure.Images;
 using Taqm.Infrastructure.Persistence;
 
 namespace Taqm.UnitTests;
@@ -199,5 +201,35 @@ public class AiQuotaServiceTests
 
         rem1.Should().Be(4);
         rem2.Should().Be(3);
+    }
+}
+
+public class ImageProcessorTests
+{
+    [Fact]
+    public async Task ValidateAndStripExif_PreservesPngAlphaTransparencyForCutouts()
+    {
+        using var bmp = new SKBitmap(64, 64, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+        bmp.Erase(new SKColor(0, 0, 0, 0)); // transparent background
+        for (var y = 16; y < 48; y++)
+            for (var x = 16; x < 48; x++)
+                bmp.SetPixel(x, y, new SKColor(137, 153, 172, 255)); // opaque center garment
+
+        using var img = SKImage.FromBitmap(bmp);
+        using var encoded = img.Encode(SKEncodedImageFormat.Png, 100);
+        await using var ms = new MemoryStream(encoded.ToArray());
+
+        var sut = new ImageProcessor();
+        var result = await sut.ValidateAndStripExifAsync(ms, preserveTransparency: true);
+
+        result.ContentType.Should().Be("image/png");
+        result.FileExtension.Should().Be("png");
+
+        using var outBmp = SKBitmap.Decode(result.CleanImageBytes);
+        outBmp.GetPixel(2, 2).Alpha.Should().Be(0);
+        outBmp.GetPixel(32, 32).Alpha.Should().Be(255);
+
+        using var thumbBmp = SKBitmap.Decode(result.ThumbnailBytes);
+        thumbBmp.GetPixel(2, 2).Alpha.Should().Be(0);
     }
 }

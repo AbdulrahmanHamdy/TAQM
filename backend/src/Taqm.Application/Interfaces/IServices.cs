@@ -49,7 +49,23 @@ public interface IGarmentService
     Task<GarmentDto> UpdateAsync(Guid userId, Guid garmentId, UpdateGarmentRequest request, CancellationToken cancellationToken = default);
     Task DeleteAsync(Guid userId, Guid garmentId, CancellationToken cancellationToken = default);
     Task<(string ImageUrl, string ThumbnailUrl, string Sha256)> UploadGarmentImageAsync(Guid userId, Stream imageStream, string fileName, CancellationToken cancellationToken = default);
+    Task<UploadGarmentImagePairResponse> UploadGarmentImagePairAsync(Guid userId, Stream? originalStream, Stream processedStream, CancellationToken cancellationToken = default);
     Task<GarmentAnalysisDto> AnalyzeImageAsync(Guid userId, Stream imageStream, string contentType, CancellationToken cancellationToken = default);
+}
+
+public interface IFitCheckService
+{
+    Task<FitCheckAnalysisResponse> AnalyzeFitAsync(
+        Guid userId,
+        Stream imageStream,
+        string occasion,
+        string language,
+        CancellationToken cancellationToken = default);
+
+    Task<ImproveOutfitResponse> ImproveFitAsync(
+        Guid userId,
+        ImproveOutfitRequest request,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IOutfitService
@@ -90,9 +106,53 @@ public interface IGeminiService
         string language,
         string? correctionHint = null,
         CancellationToken cancellationToken = default);
+
+    Task<RawFitCheckAnalysis> AnalyzeFitCheckAsync(
+        byte[] cleanImageBytes,
+        string mimeType,
+        string occasion,
+        string language,
+        CancellationToken cancellationToken = default);
+
+    Task<RawImproveOutfitResult> ImproveFitFromClosetAsync(
+        IReadOnlyList<Garment> closetItems,
+        string occasion,
+        string? fitCheckSummary,
+        IReadOnlyList<string> detectedItems,
+        string language,
+        CancellationToken cancellationToken = default);
 }
 
 public record RawOutfitSuggestion(string Name, List<Guid> ItemIds, string Reason);
+
+public record RawFitCheckIssue(
+    string ItemOrArea,
+    string Issue,
+    string WhyChangingHelps,
+    string PracticalAlternative);
+
+public record RawFitCheckAnalysis(
+    string Verdict,
+    string Headline,
+    int CoordinationScore,
+    string Explanation,
+    List<string> StrongestElements,
+    List<RawFitCheckIssue> Improvements,
+    List<string> StylingTips,
+    List<string> DetectedItems);
+
+public record RawWardrobeReplacement(
+    Guid GarmentId,
+    string ReplacesItem,
+    string Category,
+    string Reason);
+
+public record RawImproveOutfitResult(
+    string Summary,
+    bool HasSuitableReplacements,
+    string? NoReplacementReason,
+    List<RawWardrobeReplacement> Replacements,
+    List<Guid> ImprovedOutfitItemIds);
 
 public interface IAiQuotaService
 {
@@ -109,7 +169,11 @@ public interface IImageStorageService
 
 public interface IImageProcessor
 {
-    Task<ProcessedImageResult> ValidateAndStripExifAsync(Stream inputStream, int maxBytes = 8 * 1024 * 1024, CancellationToken cancellationToken = default);
+    Task<ProcessedImageResult> ValidateAndStripExifAsync(
+        Stream inputStream,
+        int maxBytes = 8 * 1024 * 1024,
+        bool preserveTransparency = false,
+        CancellationToken cancellationToken = default);
 }
 
 public record ProcessedImageResult(

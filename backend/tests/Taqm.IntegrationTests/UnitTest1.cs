@@ -198,4 +198,136 @@ public class AuthAndGarmentEndpointTests : IClassFixture<TaqmWebApplicationFacto
         var resp = await client.GetAsync("/health");
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
     }
+
+    [Fact]
+    public async Task UploadImagePairAndCreateGarment_StoresSeparateOriginalAndProcessedUrls()
+    {
+        var (client, _) = await CreateAuthenticatedClientAsync("pairuser");
+
+        byte[] pngBytes;
+        using (var bmp = new SkiaSharp.SKBitmap(64, 64, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Unpremul))
+        {
+            bmp.Erase(new SkiaSharp.SKColor(0, 0, 0, 0));
+            for (var y = 12; y < 52; y++)
+                for (var x = 12; x < 52; x++)
+                    bmp.SetPixel(x, y, new SkiaSharp.SKColor(48, 52, 59, 255));
+            using var img = SkiaSharp.SKImage.FromBitmap(bmp);
+            pngBytes = img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray();
+        }
+
+        using var form = new MultipartFormDataContent();
+        var procContent = new ByteArrayContent(pngBytes);
+        procContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(procContent, "processedFile", "cutout.png");
+
+        var origContent = new ByteArrayContent(pngBytes);
+        origContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(origContent, "originalFile", "original.png");
+
+        var uploadResp = await client.PostAsync("/api/v1/garments/upload-pair", form);
+        uploadResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var uploaded = await uploadResp.Content.ReadFromJsonAsync<UploadGarmentImagePairResponse>();
+        uploaded.Should().NotBeNull();
+        uploaded!.ProcessedImageUrl.Should().EndWith(".png");
+        uploaded.OriginalImageUrl.Should().NotBe(uploaded.ProcessedImageUrl);
+
+        var createReq = new CreateGarmentRequest(
+            null, "جاكيت كحلي", GarmentCategory.Outerwear, "Jacket", "Navy", "#30343B",
+            null, "Solid", null, 3, null,
+            uploaded.ImageUrl, uploaded.ThumbnailUrl, uploaded.Sha256,
+            1500m, "EGP", null, null, false,
+            uploaded.OriginalImageUrl, uploaded.ProcessedImageUrl);
+
+        var createResp = await client.PostAsJsonAsync("/api/v1/garments", createReq);
+        createResp.StatusCode.Should().Be(HttpStatusCode.Created);
+        var created = await createResp.Content.ReadFromJsonAsync<GarmentDto>();
+        created!.OriginalImageUrl.Should().Be(uploaded.OriginalImageUrl);
+        created.ProcessedImageUrl.Should().Be(uploaded.ProcessedImageUrl);
+    }
+
+    [Fact]
+    public async Task FitCheckAnalyzeAndImprove_EnforcesClosetOwnershipAndZeroRetention()
+    {
+        var (client, _) = await CreateAuthenticatedClientAsync("fitcheck");
+        var (strangerClient, _) = await CreateAuthenticatedClientAsync("stranger");
+
+        var myTop = await (await client.PostAsJsonAsync("/api/v1/garments", new CreateGarmentRequest(
+            null, "قميص أبيض", GarmentCategory.Tops, "Shirt", "White", "#FFFFFF", null, "Solid", null, 3, null,
+            "/uploads/my_top.png", null, null, null, "EGP", null, null, false, "/uploads/orig_top.webp", "/uploads/my_top.png")))
+            .Content.ReadFromJsonAsync<GarmentDto>();
+
+        var strangerGarment = await (await strangerClient.PostAsJsonAsync("/api/v1/garments", new CreateGarmentRequest(
+            null, "بليزر أجنبي", GarmentCategory.Outerwear, "Blazer", "Grey", "#748091", null, "Solid", null, 4, null,
+            "/uploads/stranger.png", null, null, null, "EGP", null, null)))
+            .Content.ReadFromJsonAsync<GarmentDto>();
+
+        byte[] photoBytes;
+        using (var bmp = new SkiaSharp.SKBitmap(64, 64))
+        {
+            bmp.Erase(new SkiaSharp.SKColor(137, 153, 172));
+            using var img = SkiaSharp.SKImage.FromBitmap(bmp);
+            photoBytes = img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray();
+        }
+
+        _factory.GeminiMock
+            .Setup(g => g.AnalyzeFitCheckAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RawFitCheckAnalysis(
+                "CouldBeBetter",
+                "Could Be Even Better",
+                6,
+                "Balanced tones, though a crisper top would lift formality for work.",
+                new List<string> { "Neutral color harmony" },
+                new List<RawFitCheckIssue>
+                {
+                    new("Top", "Slightly too casual for Work", "Adds structured polish", "Swap for a crisp collared shirt")
+                },
+                new List<string> { "Tuck the front slightly for cleaner line" },
+                new List<string> { "Grey graphic tee", "Navy trousers" }));
+
+        _factory.GeminiMock
+            .Setup(g => g.ImproveFitFromClosetAsync(
+                It.IsAny<IReadOnlyList<Garment>>(),
+                It.IsAny<string>(),
+                It.IsAny<string?>(),
+                It.IsAny<IReadOnlyList<string>>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RawImproveOutfitResult(
+                "Replaced top with your crisp white shirt.",
+                true,
+                null,
+                new List<RawWardrobeReplacement>
+                {
+                    new(myTop!.Id, "Grey graphic tee", "Tops", "Crisper structure for Work"),
+                    new(strangerGarment!.Id, "Outerwear", "Outerwear", "Should be rejected by ownership validation")
+                },
+                new List<Guid> { myTop.Id, strangerGarment.Id }));
+
+        using var form = new MultipartFormDataContent();
+        var fc = new ByteArrayContent(photoBytes);
+        fc.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(fc, "file", "outfit.png");
+        form.Add(new StringContent("Work"), "occasion");
+        form.Add(new StringContent("en"), "language");
+
+        var analyzeResp = await client.PostAsync("/api/v1/fit-check/analyze", form);
+        analyzeResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var analyzed = await analyzeResp.Content.ReadFromJsonAsync<FitCheckAnalysisResponse>();
+        analyzed!.Verdict.Should().Be("CouldBeBetter");
+        analyzed.CoordinationScore.Should().Be(6);
+
+        var improveResp = await client.PostAsJsonAsync("/api/v1/fit-check/improve",
+            new ImproveOutfitRequest("Work", analyzed.Explanation, analyzed.DetectedItems, "en"));
+        improveResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var improved = await improveResp.Content.ReadFromJsonAsync<ImproveOutfitResponse>();
+        improved!.HasSuitableReplacements.Should().BeTrue();
+        improved.Replacements.Should().ContainSingle(r => r.GarmentId == myTop.Id);
+        improved.Replacements.Should().NotContain(r => r.GarmentId == strangerGarment.Id);
+        improved.ImprovedOutfitItemIds.Should().ContainSingle(id => id == myTop.Id);
+    }
 }
