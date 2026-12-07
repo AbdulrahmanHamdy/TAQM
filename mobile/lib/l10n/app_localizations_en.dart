@@ -141,7 +141,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stylistSubtitle =>
-      'Describe the occasion or mood and weather — get 3 outfits built strictly from pieces you own.';
+      'Describe the occasion or mood and weather — get 1 tailored flat-lay outfit built strictly from pieces you own.';
 
   @override
   String get occasionLabel => 'Where are you heading?';
@@ -157,10 +157,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get preferencesLabel => 'Extra preferences (optional)';
 
   @override
-  String get generateOutfits => 'Tailor 3 Outfits';
+  String get generateOutfits => 'Tailor My Outfit';
 
   @override
-  String get generatingOutfits => 'Drafting 3 outfits from your closet...';
+  String get generatingOutfits => 'Drafting your outfit from your closet...';
 
   @override
   String get openCanvas => 'Open Flat-Lay Canvas';
@@ -655,4 +655,66 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get studioLimitationNote =>
       'Tip: Photograph a single piece laid flat or held cleanly for crispest free on-device isolation.';
+
+  @override
+  String get tryAnotherOutfit => 'Try Another Outfit';
+
+  @override
+  String get needMoreClothesMale =>
+      'Add at least a shirt/t-shirt, pants, and shoes to tailor a complete outfit.';
+
+  @override
+  String get genderLabel => 'Style Profile';
+
+  @override
+  String get genderMale => 'Male';
+
+  @override
+  String get genderFemale => 'Female';
+
+  @override
+  String get genderPromptTitle => 'Choose Your Style Profile';
+
+  @override
+  String get genderPromptSubtitle =>
+      'Select Male or Female so TAQM tailors outfits, Fit Check & studio items to your wardrobe.';
+
+  @override
+  String get studioFilterLabel => 'Cutout Filter';
+
+  @override
+  String get studioFilterNatural => 'Natural';
+
+  @override
+  String get studioFilterStudioCrisp => 'Studio Crisp';
+
+  @override
+  String get studioFilterWarm => 'Warm';
+
+  @override
+  String get studioFilterCool => 'Cool';
+
+  @override
+  String get studioFilterVibrant => 'Color Pop';
+
+  @override
+  String get studioFilterMatte => 'Soft Matte';
+
+  @override
+  String get studioBackdropLabel => 'Composer Backdrop';
+
+  @override
+  String get studioBackdropCream => 'Cream';
+
+  @override
+  String get studioBackdropStone => 'Stone';
+
+  @override
+  String get studioShadowLabel => 'Soft Shadow';
+
+  @override
+  String get studioTypeDress => 'Dress';
+
+  @override
+  String get studioTypeSkirt => 'Skirt';
 }

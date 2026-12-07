@@ -83,6 +83,30 @@ class AtelierProfileScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Text(l10n.genderLabel, style: Theme.of(context).textTheme.labelMedium),
+                const SizedBox(height: 8),
+                SegmentedButton<UserGender>(
+                  emptySelectionAllowed: true,
+                  segments: [
+                    ButtonSegment(
+                      value: UserGender.male,
+                      icon: const Icon(Icons.male_rounded, size: 18),
+                      label: Text(l10n.genderMale),
+                    ),
+                    ButtonSegment(
+                      value: UserGender.female,
+                      icon: const Icon(Icons.female_rounded, size: 18),
+                      label: Text(l10n.genderFemale),
+                    ),
+                  ],
+                  selected: prefs.gender == UserGender.unspecified ? const <UserGender>{} : {prefs.gender},
+                  onSelectionChanged: (s) {
+                    if (s.isNotEmpty) {
+                      ref.read(preferencesProvider.notifier).setGender(s.first);
+                    }
+                  },
+                ),
+                const SizedBox(height: 16),
                 Text(l10n.languageLabel, style: Theme.of(context).textTheme.labelMedium),
                 const SizedBox(height: 8),
                 SegmentedButton<String>(

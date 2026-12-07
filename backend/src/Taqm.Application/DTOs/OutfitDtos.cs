@@ -7,7 +7,8 @@ public record GenerateOutfitsRequest(
     string? WeatherSummary,
     double? TemperatureC,
     string? Preferences,
-    string? Language = "ar");
+    string? Language = "ar",
+    int Count = 1);
 
 public record OutfitSuggestionDto(
     string Name,

@@ -29,33 +29,81 @@ enum StudioStage {
   savingResult,
 }
 
+enum StudioFilterPreset {
+  natural,
+  studioCrisp,
+  warmEditorial,
+  coolClean,
+  vibrantColor,
+  softMatte,
+}
+
+enum StudioBackdropPreset {
+  transparent,
+  pureWhite,
+  editorialCream,
+  softStone,
+}
+
 class StudioDraftResult {
   final String originalCopyPath;
+  final String rawCutoutPngPath;
   final String studioPngPath;
   final bool backgroundRemoved;
   final String dominantColorHex;
   final String dominantColorName;
   final String enhancementMethod;
+  final StudioFilterPreset filterPreset;
+  final StudioBackdropPreset backdropPreset;
+  final bool includeShadow;
   final int width;
   final int height;
 
   const StudioDraftResult({
     required this.originalCopyPath,
+    required this.rawCutoutPngPath,
     required this.studioPngPath,
     required this.backgroundRemoved,
     required this.dominantColorHex,
     required this.dominantColorName,
     required this.enhancementMethod,
+    this.filterPreset = StudioFilterPreset.studioCrisp,
+    this.backdropPreset = StudioBackdropPreset.transparent,
+    this.includeShadow = true,
     required this.width,
     required this.height,
   });
+
+  StudioDraftResult copyWith({
+    String? studioPngPath,
+    String? enhancementMethod,
+    StudioFilterPreset? filterPreset,
+    StudioBackdropPreset? backdropPreset,
+    bool? includeShadow,
+    int? width,
+    int? height,
+  }) =>
+      StudioDraftResult(
+        originalCopyPath: originalCopyPath,
+        rawCutoutPngPath: rawCutoutPngPath,
+        studioPngPath: studioPngPath ?? this.studioPngPath,
+        backgroundRemoved: backgroundRemoved,
+        dominantColorHex: dominantColorHex,
+        dominantColorName: dominantColorName,
+        enhancementMethod: enhancementMethod ?? this.enhancementMethod,
+        filterPreset: filterPreset ?? this.filterPreset,
+        backdropPreset: backdropPreset ?? this.backdropPreset,
+        includeShadow: includeShadow ?? this.includeShadow,
+        width: width ?? this.width,
+        height: height ?? this.height,
+      );
 }
 
-/// Free, on-device Clothing Photo Studio pipeline:
+/// Free, on-device Clothing Photo Studio & Image Composer pipeline:
 /// 1) Never modifies or overwrites the original source image.
 /// 2) Isolates foreground garment subject via ML Kit Subject Segmentation on mobile.
-/// 3) Enhances lighting/exposure/contrast and fabric crispness while preserving original garment hues & details.
-/// 4) Centers onto a clean transparent high-res PNG canvas.
+/// 3) Applies hue-preserving lighting/clarity + live studio filter presets strictly to the garment.
+/// 4) Composes transparent cutouts with optional soft contact shadows & studio backdrops into high-res PNG.
 class ClothingStudioService {
   Future<Directory> _resolveStudioDir({Directory? overrideDirectory}) async {
     if (overrideDirectory != null) {
@@ -76,6 +124,9 @@ class ClothingStudioService {
     required File sourceFile,
     StudioCancellationToken? cancelToken,
     void Function(StudioStage stage)? onStage,
+    StudioFilterPreset filterPreset = StudioFilterPreset.studioCrisp,
+    StudioBackdropPreset backdropPreset = StudioBackdropPreset.transparent,
+    bool includeShadow = true,
     Directory? outputDirectoryOverride,
     bool skipMlKitForTest = false,
   }) async {
@@ -88,6 +139,7 @@ class ClothingStudioService {
     final studioDir = await _resolveStudioDir(overrideDirectory: outputDirectoryOverride);
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final originalCopyPath = p.join(studioDir.path, 'studio_${stamp}_original.jpg');
+    final rawCutoutPath = p.join(studioDir.path, 'studio_${stamp}_rawcutout.png');
     final studioPngPath = p.join(studioDir.path, 'studio_${stamp}_cutout.png');
 
     final normalizedOrig = await compute(_normalizeOriginalJpegIsolate, rawBytes);
@@ -121,7 +173,6 @@ class ClothingStudioService {
         }
       } catch (e) {
         if (e is StudioCancellationException) rethrow;
-        // Fallback smoothly if ML Kit model hasn't downloaded yet or fails on platform.
       } finally {
         await segmenter?.close();
       }
@@ -130,34 +181,80 @@ class ClothingStudioService {
     cancelToken?.throwIfCanceled();
     onStage?.call(StudioStage.enhancingQuality);
 
-    final enhanced = await compute(
-      _enhanceStudioImageIsolate,
-      _StudioEnhancementArgs(
-        bytes: cutoutBytes ?? rawBytes,
-        hasAlphaCutout: bgRemoved,
+    // Prepare lossless trimmed cutout first so live composer filters never degrade source quality
+    final preparedCutout = await compute(
+      _prepareRawCutoutIsolate,
+      _PrepareCutoutArgs(bytes: cutoutBytes ?? rawBytes),
+    );
+    cancelToken?.throwIfCanceled();
+    await File(rawCutoutPath).writeAsBytes(preparedCutout.rawCutoutPng, flush: true);
+
+    final composed = await compute(
+      _composeStudioCutoutIsolate,
+      _ComposeCutoutArgs(
+        rawCutoutPngBytes: preparedCutout.rawCutoutPng,
+        filterPreset: filterPreset,
+        backdropPreset: backdropPreset,
+        includeShadow: includeShadow,
       ),
     );
     cancelToken?.throwIfCanceled();
 
     onStage?.call(StudioStage.savingResult);
-    await File(studioPngPath).writeAsBytes(enhanced.pngBytes, flush: true);
+    await File(studioPngPath).writeAsBytes(composed.pngBytes, flush: true);
     cancelToken?.throwIfCanceled();
 
     return StudioDraftResult(
       originalCopyPath: originalCopyPath,
+      rawCutoutPngPath: rawCutoutPath,
       studioPngPath: studioPngPath,
-      backgroundRemoved: enhanced.hasTransparentBackground || bgRemoved,
-      dominantColorHex: enhanced.dominantColorHex,
-      dominantColorName: enhanced.dominantColorName,
-      enhancementMethod: bgRemoved ? 'on_device_mlkit_studio' : 'on_device_studio_enhance',
-      width: enhanced.width,
-      height: enhanced.height,
+      backgroundRemoved: preparedCutout.hasTransparentBackground || bgRemoved,
+      dominantColorHex: preparedCutout.dominantColorHex,
+      dominantColorName: preparedCutout.dominantColorName,
+      enhancementMethod: bgRemoved ? 'on_device_mlkit_composer' : 'on_device_studio_composer',
+      filterPreset: filterPreset,
+      backdropPreset: backdropPreset,
+      includeShadow: includeShadow,
+      width: composed.width,
+      height: composed.height,
     );
   }
 
-  /// Exposed pure enhancement pipeline so tests can verify quality normalization,
-  /// transparency preservation, centering, and PNG encoding cleanly without ML Kit.
-  static _StudioEnhancedOutput _enhanceStudioImageIsolate(_StudioEnhancementArgs args) {
+  /// Re-applies studio filter preset, backdrop, or contact shadow cleanly from rawCutoutPngPath.
+  Future<StudioDraftResult> recompose({
+    required StudioDraftResult current,
+    required StudioFilterPreset filterPreset,
+    required StudioBackdropPreset backdropPreset,
+    required bool includeShadow,
+    Directory? outputDirectoryOverride,
+  }) async {
+    final cutoutFile = File(current.rawCutoutPngPath);
+    final rawCutoutBytes = await cutoutFile.readAsBytes();
+    final composed = await compute(
+      _composeStudioCutoutIsolate,
+      _ComposeCutoutArgs(
+        rawCutoutPngBytes: rawCutoutBytes,
+        filterPreset: filterPreset,
+        backdropPreset: backdropPreset,
+        includeShadow: includeShadow,
+      ),
+    );
+
+    final studioDir = await _resolveStudioDir(overrideDirectory: outputDirectoryOverride);
+    final outPath = p.join(studioDir.path, 'studio_${DateTime.now().microsecondsSinceEpoch}_composed.png');
+    await File(outPath).writeAsBytes(composed.pngBytes, flush: true);
+
+    return current.copyWith(
+      studioPngPath: outPath,
+      filterPreset: filterPreset,
+      backdropPreset: backdropPreset,
+      includeShadow: includeShadow,
+      width: composed.width,
+      height: composed.height,
+    );
+  }
+
+  static _PreparedCutoutOutput _prepareRawCutoutIsolate(_PrepareCutoutArgs args) {
     final decoded = img.decodeImage(args.bytes);
     if (decoded == null) {
       throw StateError('Unable to decode studio clothing image.');
@@ -168,10 +265,7 @@ class ClothingStudioService {
         ? oriented
         : oriented.convert(numChannels: 4, alpha: 255);
 
-    // Trim excess transparent margins when foreground mask is present
     final cropped = BackgroundRemovalService.trimTransparentBorders(rgba);
-
-    // Resize preserving aspect ratio to crisp studio max resolution (1200px)
     final scaled = (cropped.width > 1200 || cropped.height > 1200)
         ? img.copyResize(
             cropped,
@@ -181,33 +275,121 @@ class ClothingStudioService {
           )
         : cropped;
 
-    // 1. Hue-preserving auto-exposure & gentle shadow lift strictly on garment pixels
-    _applyHuePreservingExposureAndClarity(scaled);
-
-    // 2. Center cleanly on a balanced transparent PNG studio frame with 6% padding
-    final padX = math.max(12, (scaled.width * 0.06).round());
-    final padY = math.max(12, (scaled.height * 0.06).round());
-    final canvasW = scaled.width + padX * 2;
-    final canvasH = scaled.height + padY * 2;
-    final canvas = img.Image(width: canvasW, height: canvasH, numChannels: 4);
-    img.fill(canvas, color: img.ColorRgba8(0, 0, 0, 0));
-    img.compositeImage(canvas, scaled, dstX: padX, dstY: padY);
-
-    final hasAlphaBg = _hasMeaningfulTransparency(canvas);
-    final (hex, colorName) = _computeDominantForegroundColor(canvas);
-    final pngBytes = Uint8List.fromList(img.encodePng(canvas));
-
-    return _StudioEnhancedOutput(
-      pngBytes: pngBytes,
+    final hasAlphaBg = _hasMeaningfulTransparency(scaled);
+    final (hex, colorName) = _computeDominantForegroundColor(scaled);
+    return _PreparedCutoutOutput(
+      rawCutoutPng: Uint8List.fromList(img.encodePng(scaled)),
       hasTransparentBackground: hasAlphaBg,
       dominantColorHex: hex,
       dominantColorName: colorName,
+    );
+  }
+
+  static _ComposedStudioOutput _composeStudioCutoutIsolate(_ComposeCutoutArgs args) {
+    final cutout = img.decodePng(args.rawCutoutPngBytes);
+    if (cutout == null) {
+      throw StateError('Unable to decode studio cutout PNG.');
+    }
+
+    final fg = cutout.clone();
+    _applyFilterPresetToForeground(fg, args.filterPreset);
+
+    final padX = math.max(16, (fg.width * 0.08).round());
+    final padY = math.max(16, (fg.height * 0.08).round());
+    final canvasW = fg.width + padX * 2;
+    final canvasH = fg.height + padY * 2;
+
+    final canvas = img.Image(width: canvasW, height: canvasH, numChannels: 4);
+    final bgColor = switch (args.backdropPreset) {
+      StudioBackdropPreset.transparent => img.ColorRgba8(0, 0, 0, 0),
+      StudioBackdropPreset.pureWhite => img.ColorRgba8(255, 255, 255, 255),
+      StudioBackdropPreset.editorialCream => img.ColorRgba8(245, 244, 240, 255),
+      StudioBackdropPreset.softStone => img.ColorRgba8(234, 232, 227, 255),
+    };
+    img.fill(canvas, color: bgColor);
+
+    if (args.includeShadow) {
+      // Soft contact shadow directly derived from garment alpha silhouette
+      final shadowLayer = img.Image(width: canvasW, height: canvasH, numChannels: 4);
+      img.fill(shadowLayer, color: img.ColorRgba8(0, 0, 0, 0));
+      final offX = math.max(3, (fg.width * 0.012).round());
+      final offY = math.max(6, (fg.height * 0.022).round());
+      for (var y = 0; y < fg.height; y++) {
+        for (var x = 0; x < fg.width; x++) {
+          final a = fg.getPixel(x, y).a;
+          if (a <= 20) continue;
+          final dx = x + padX + offX;
+          final dy = y + padY + offY;
+          if (dx >= 0 && dx < canvasW && dy >= 0 && dy < canvasH) {
+            final shadowAlpha = ((a / 255.0) * 46).round().clamp(0, 52);
+            shadowLayer.setPixelRgba(dx, dy, 24, 26, 30, shadowAlpha);
+          }
+        }
+      }
+      final blurredShadow = img.gaussianBlur(shadowLayer, radius: 10);
+      img.compositeImage(canvas, blurredShadow);
+    }
+
+    img.compositeImage(canvas, fg, dstX: padX, dstY: padY);
+
+    return _ComposedStudioOutput(
+      pngBytes: Uint8List.fromList(img.encodePng(canvas)),
       width: canvas.width,
       height: canvas.height,
     );
   }
 
-  static void _applyHuePreservingExposureAndClarity(img.Image image) {
+  static void _applyFilterPresetToForeground(img.Image image, StudioFilterPreset preset) {
+    if (preset == StudioFilterPreset.studioCrisp || preset == StudioFilterPreset.vibrantColor) {
+      _applyHuePreservingExposureAndClarity(
+        image,
+        sharpenAmount: preset == StudioFilterPreset.studioCrisp ? 0.28 : 0.22,
+        satBoost: preset == StudioFilterPreset.vibrantColor ? 1.18 : 1.04,
+      );
+      return;
+    }
+
+    if (preset == StudioFilterPreset.natural) return;
+
+    for (var y = 0; y < image.height; y++) {
+      for (var x = 0; x < image.width; x++) {
+        final px = image.getPixel(x, y);
+        if (px.a <= 14) continue;
+        var r = px.r.toDouble();
+        var g = px.g.toDouble();
+        var b = px.b.toDouble();
+
+        switch (preset) {
+          case StudioFilterPreset.warmEditorial:
+            r = (r * 1.05 + 6).clamp(0, 255);
+            g = (g * 1.02 + 2).clamp(0, 255);
+            b = (b * 0.94).clamp(0, 255);
+            break;
+          case StudioFilterPreset.coolClean:
+            r = (r * 0.96).clamp(0, 255);
+            g = (g * 1.01 + 2).clamp(0, 255);
+            b = (b * 1.07 + 6).clamp(0, 255);
+            break;
+          case StudioFilterPreset.softMatte:
+            r = (r * 0.92 + 16).clamp(0, 255);
+            g = (g * 0.92 + 16).clamp(0, 255);
+            b = (b * 0.92 + 18).clamp(0, 255);
+            break;
+          case StudioFilterPreset.natural:
+          case StudioFilterPreset.studioCrisp:
+          case StudioFilterPreset.vibrantColor:
+            break;
+        }
+        image.setPixelRgba(x, y, r.round(), g.round(), b.round(), px.a.toInt());
+      }
+    }
+  }
+
+  static void _applyHuePreservingExposureAndClarity(
+    img.Image image, {
+    double sharpenAmount = 0.26,
+    double satBoost = 1.0,
+  }) {
     final hist = List<int>.filled(256, 0);
     var totalFg = 0;
 
@@ -223,7 +405,6 @@ class ClothingStudioService {
 
     if (totalFg < 16) return;
 
-    // Find conservative 3rd and 97th luminance percentiles to fix underexposed photos without clipping whites/logos
     final lowTarget = (totalFg * 0.03).round();
     final highTarget = (totalFg * 0.97).round();
     var accum = 0;
@@ -232,22 +413,18 @@ class ClothingStudioService {
 
     for (var i = 0; i < 256; i++) {
       accum += hist[i];
-      if (accum >= lowTarget && pLow == 0) {
-        pLow = i;
-      }
+      if (accum >= lowTarget && pLow == 0) pLow = i;
       if (accum >= highTarget) {
         pHigh = i;
         break;
       }
     }
 
-    // Clamp stretch gently so dark black hoodies remain black and white shirts don't blow out
     final minAnchor = math.min(pLow, 28);
     final maxAnchor = math.max(pHigh, 215);
     final span = math.max(60, maxAnchor - minAnchor);
     final stretchRatio = (232.0 / span).clamp(0.95, 1.28);
 
-    // Clone source RGB values cleanly for crispness pass
     final srcLuma = Float32List(image.width * image.height);
     for (var y = 0; y < image.height; y++) {
       for (var x = 0; x < image.width; x++) {
@@ -255,8 +432,6 @@ class ClothingStudioService {
         srcLuma[y * image.width + x] = (0.299 * px.r) + (0.587 * px.g) + (0.114 * px.b);
       }
     }
-
-    const sharpenAmount = 0.26;
 
     for (var y = 0; y < image.height; y++) {
       for (var x = 0; x < image.width; x++) {
@@ -268,11 +443,9 @@ class ClothingStudioService {
         final b = px.b.toDouble();
         final lum = math.max(1.0, (0.299 * r) + (0.587 * g) + (0.114 * b));
 
-        // Proportional gain keeps original color saturation & logo hues faithful
         final targetLum = (((lum - minAnchor) * stretchRatio) + (minAnchor * 0.5)).clamp(0.0, 252.0);
         final gain = (targetLum / lum).clamp(0.88, 1.32);
 
-        // Mild local luminance sharpness to enhance fabric texture, buttons, and seams
         var sharpDelta = 0.0;
         if (x > 0 && x < image.width - 1 && y > 0 && y < image.height - 1) {
           final center = srcLuma[y * image.width + x];
@@ -284,10 +457,25 @@ class ClothingStudioService {
           sharpDelta = (center - neighbors) * sharpenAmount;
         }
 
-        final nr = (r * gain + sharpDelta).round().clamp(0, 255);
-        final ng = (g * gain + sharpDelta).round().clamp(0, 255);
-        final nb = (b * gain + sharpDelta).round().clamp(0, 255);
-        image.setPixelRgba(x, y, nr, ng, nb, px.a.toInt());
+        var nr = (r * gain + sharpDelta);
+        var ng = (g * gain + sharpDelta);
+        var nb = (b * gain + sharpDelta);
+
+        if (satBoost != 1.0) {
+          final gray = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+          nr = gray + (nr - gray) * satBoost;
+          ng = gray + (ng - gray) * satBoost;
+          nb = gray + (nb - gray) * satBoost;
+        }
+
+        image.setPixelRgba(
+          x,
+          y,
+          nr.round().clamp(0, 255),
+          ng.round().clamp(0, 255),
+          nb.round().clamp(0, 255),
+          px.a.toInt(),
+        );
       }
     }
   }
@@ -359,29 +547,46 @@ Uint8List _normalizeOriginalJpegIsolate(Uint8List rawBytes) {
   return Uint8List.fromList(img.encodeJpg(resized, quality: 92));
 }
 
-class _StudioEnhancementArgs {
+class _PrepareCutoutArgs {
   final Uint8List bytes;
-  final bool hasAlphaCutout;
-
-  const _StudioEnhancementArgs({
-    required this.bytes,
-    required this.hasAlphaCutout,
-  });
+  const _PrepareCutoutArgs({required this.bytes});
 }
 
-class _StudioEnhancedOutput {
-  final Uint8List pngBytes;
+class _PreparedCutoutOutput {
+  final Uint8List rawCutoutPng;
   final bool hasTransparentBackground;
   final String dominantColorHex;
   final String dominantColorName;
-  final int width;
-  final int height;
 
-  const _StudioEnhancedOutput({
-    required this.pngBytes,
+  const _PreparedCutoutOutput({
+    required this.rawCutoutPng,
     required this.hasTransparentBackground,
     required this.dominantColorHex,
     required this.dominantColorName,
+  });
+}
+
+class _ComposeCutoutArgs {
+  final Uint8List rawCutoutPngBytes;
+  final StudioFilterPreset filterPreset;
+  final StudioBackdropPreset backdropPreset;
+  final bool includeShadow;
+
+  const _ComposeCutoutArgs({
+    required this.rawCutoutPngBytes,
+    required this.filterPreset,
+    required this.backdropPreset,
+    required this.includeShadow,
+  });
+}
+
+class _ComposedStudioOutput {
+  final Uint8List pngBytes;
+  final int width;
+  final int height;
+
+  const _ComposedStudioOutput({
+    required this.pngBytes,
     required this.width,
     required this.height,
   });

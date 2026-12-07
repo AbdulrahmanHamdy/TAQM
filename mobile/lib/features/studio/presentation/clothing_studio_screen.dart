@@ -18,8 +18,6 @@ import 'package:uuid/uuid.dart';
 
 enum _CompareViewMode { split, before, after }
 
-enum _StudioBackdrop { transparent, white }
-
 class ClothingStudioScreen extends ConsumerStatefulWidget {
   const ClothingStudioScreen({super.key});
 
@@ -33,6 +31,7 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
   File? _lastPickedSource;
   StudioDraftResult? _draft;
   bool _isProcessing = false;
+  bool _isRecomposing = false;
   bool _isEnhancingCloud = false;
   bool _isSavedCurrentDraft = false;
   StudioStage? _currentStage;
@@ -41,7 +40,9 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
   StudioCancellationToken? _cancelToken;
 
   _CompareViewMode _compareMode = _CompareViewMode.split;
-  _StudioBackdrop _backdrop = _StudioBackdrop.transparent;
+  StudioFilterPreset _filter = StudioFilterPreset.studioCrisp;
+  StudioBackdropPreset _backdrop = StudioBackdropPreset.transparent;
+  bool _includeShadow = true;
   double _splitFraction = 0.5;
 
   @override
@@ -50,17 +51,30 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
     super.dispose();
   }
 
-  List<(String key, String label, GarmentCategory cat)> _itemTypes(AppLocalizations l10n) => [
-        ('T-shirt', l10n.studioTypeTshirt, GarmentCategory.tops),
-        ('Shirt', l10n.studioTypeShirt, GarmentCategory.tops),
-        ('Hoodie', l10n.studioTypeHoodie, GarmentCategory.tops),
-        ('Jacket', l10n.studioTypeJacket, GarmentCategory.outerwear),
-        ('Pants', l10n.studioTypePants, GarmentCategory.bottoms),
-        ('Jeans', l10n.studioTypeJeans, GarmentCategory.bottoms),
-        ('Shoes', l10n.studioTypeShoes, GarmentCategory.shoes),
-        ('Bag', l10n.studioTypeBag, GarmentCategory.accessories),
-        ('Accessory', l10n.studioTypeAccessory, GarmentCategory.accessories),
+  List<(String key, String label, GarmentCategory cat)> _itemTypes(
+    AppLocalizations l10n,
+    UserGender gender,
+  ) {
+    final common = [
+      ('T-shirt', l10n.studioTypeTshirt, GarmentCategory.tops),
+      ('Shirt', l10n.studioTypeShirt, GarmentCategory.tops),
+      ('Hoodie', l10n.studioTypeHoodie, GarmentCategory.tops),
+      ('Jacket', l10n.studioTypeJacket, GarmentCategory.outerwear),
+      ('Pants', l10n.studioTypePants, GarmentCategory.bottoms),
+      ('Jeans', l10n.studioTypeJeans, GarmentCategory.bottoms),
+      ('Shoes', l10n.studioTypeShoes, GarmentCategory.shoes),
+      ('Bag', l10n.studioTypeBag, GarmentCategory.accessories),
+      ('Accessory', l10n.studioTypeAccessory, GarmentCategory.accessories),
+    ];
+    if (gender == UserGender.female) {
+      return [
+        ('Dress', l10n.studioTypeDress, GarmentCategory.onePiece),
+        ('Skirt', l10n.studioTypeSkirt, GarmentCategory.bottoms),
+        ...common,
       ];
+    }
+    return common;
+  }
 
   Future<void> _pickAndProcess(ImageSource source) async {
     try {
@@ -102,6 +116,9 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
       final result = await studio.processPhoto(
         sourceFile: sourceFile,
         cancelToken: token,
+        filterPreset: _filter,
+        backdropPreset: _backdrop,
+        includeShadow: _includeShadow,
         onStage: (stage) {
           if (mounted) {
             setState(() => _currentStage = stage);
@@ -127,6 +144,48 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
         setState(() {
           _isProcessing = false;
           _currentStage = null;
+          _error = '$e';
+        });
+      }
+    }
+  }
+
+  Future<void> _applyComposerOptions({
+    StudioFilterPreset? filter,
+    StudioBackdropPreset? backdrop,
+    bool? includeShadow,
+  }) async {
+    final nextFilter = filter ?? _filter;
+    final nextBackdrop = backdrop ?? _backdrop;
+    final nextShadow = includeShadow ?? _includeShadow;
+
+    setState(() {
+      _filter = nextFilter;
+      _backdrop = nextBackdrop;
+      _includeShadow = nextShadow;
+    });
+
+    final current = _draft;
+    if (current == null || !File(current.rawCutoutPngPath).existsSync()) return;
+
+    setState(() => _isRecomposing = true);
+    try {
+      final updated = await ref.read(clothingStudioProvider).recompose(
+            current: current,
+            filterPreset: nextFilter,
+            backdropPreset: nextBackdrop,
+            includeShadow: nextShadow,
+          );
+      if (!mounted) return;
+      setState(() {
+        _draft = updated;
+        _isRecomposing = false;
+        _isSavedCurrentDraft = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isRecomposing = false;
           _error = '$e';
         });
       }
@@ -188,15 +247,9 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
           );
           await File(outPath).writeAsBytes(bytes, flush: true);
           setState(() {
-            _draft = StudioDraftResult(
-              originalCopyPath: draft.originalCopyPath,
+            _draft = draft.copyWith(
               studioPngPath: outPath,
-              backgroundRemoved: true,
-              dominantColorHex: draft.dominantColorHex,
-              dominantColorName: draft.dominantColorName,
               enhancementMethod: 'gemini_image_studio',
-              width: draft.width,
-              height: draft.height,
             );
             _isSavedCurrentDraft = false;
             _isEnhancingCloud = false;
@@ -257,7 +310,8 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
     required String colorName,
   }) async {
     final l10n = AppLocalizations.of(context);
-    final matched = _itemTypes(l10n).where((e) => e.$1 == itemType).firstOrNull;
+    final gender = ref.read(preferencesProvider).gender;
+    final matched = _itemTypes(l10n, gender).where((e) => e.$1 == itemType).firstOrNull;
     final category = matched?.$3 ?? GarmentCategory.tops;
     final now = DateTime.now().toUtc();
     final garmentId = const Uuid().v4();
@@ -320,7 +374,6 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
     if (confirmed != true) return;
 
     await ref.read(databaseProvider).deleteStudioPhoto(item.id);
-    // Clean up studio-owned copies only; user's external camera roll file is never touched.
     for (final path in [item.studioPngPath, item.originalPath]) {
       try {
         final f = File(path);
@@ -338,12 +391,29 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
         _ => l10n.studioStageLoading,
       };
 
+  List<(StudioFilterPreset, String)> _filterOptions(AppLocalizations l10n) => [
+        (StudioFilterPreset.studioCrisp, l10n.studioFilterStudioCrisp),
+        (StudioFilterPreset.natural, l10n.studioFilterNatural),
+        (StudioFilterPreset.warmEditorial, l10n.studioFilterWarm),
+        (StudioFilterPreset.coolClean, l10n.studioFilterCool),
+        (StudioFilterPreset.vibrantColor, l10n.studioFilterVibrant),
+        (StudioFilterPreset.softMatte, l10n.studioFilterMatte),
+      ];
+
+  List<(StudioBackdropPreset, String)> _backdropOptions(AppLocalizations l10n) => [
+        (StudioBackdropPreset.transparent, l10n.studioTransparentBg),
+        (StudioBackdropPreset.pureWhite, l10n.studioWhiteBg),
+        (StudioBackdropPreset.editorialCream, l10n.studioBackdropCream),
+        (StudioBackdropPreset.softStone, l10n.studioBackdropStone),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final cs = Theme.of(context).colorScheme;
+    final gender = ref.watch(preferencesProvider).gender;
     final gallery = ref.watch(studioPhotosStreamProvider).value ?? const [];
-    final types = _itemTypes(l10n);
+    final types = _itemTypes(l10n, gender);
 
     return Scaffold(
       appBar: AppBar(
@@ -506,28 +576,19 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
                       Expanded(
                         child: Text(l10n.beforeAfterTitle, style: Theme.of(context).textTheme.titleMedium),
                       ),
-                      SegmentedButton<_StudioBackdrop>(
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment(
-                            value: _StudioBackdrop.transparent,
-                            label: Text(l10n.studioTransparentBg),
-                          ),
-                          ButtonSegment(
-                            value: _StudioBackdrop.white,
-                            label: Text(l10n.studioWhiteBg),
-                          ),
-                        ],
-                        selected: {_backdrop},
-                        onSelectionChanged: (v) => setState(() => _backdrop = v.first),
-                      ),
+                      if (_isRecomposing)
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 10),
                   SegmentedButton<_CompareViewMode>(
                     segments: [
                       ButtonSegment(value: _CompareViewMode.before, label: Text(l10n.studioBeforeLabel)),
-                      ButtonSegment(value: _CompareViewMode.split, label: Text('50 / 50')),
+                      const ButtonSegment(value: _CompareViewMode.split, label: Text('50 / 50')),
                       ButtonSegment(value: _CompareViewMode.after, label: Text(l10n.studioAfterLabel)),
                     ],
                     selected: {_compareMode},
@@ -541,6 +602,64 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
                     backdrop: _backdrop,
                     splitFraction: _splitFraction,
                     onSplitChanged: (val) => setState(() => _splitFraction = val),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(l10n.studioFilterLabel, style: Theme.of(context).textTheme.labelMedium),
+                  const SizedBox(height: 6),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _filterOptions(l10n).map((opt) {
+                        return Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: ChoiceChip(
+                            label: Text(opt.$2),
+                            selected: _filter == opt.$1,
+                            onSelected: _isRecomposing
+                                ? null
+                                : (_) => _applyComposerOptions(filter: opt.$1),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(l10n.studioBackdropLabel, style: Theme.of(context).textTheme.labelMedium),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(l10n.studioShadowLabel, style: Theme.of(context).textTheme.labelSmall),
+                          Switch.adaptive(
+                            value: _includeShadow,
+                            onChanged: _isRecomposing
+                                ? null
+                                : (val) => _applyComposerOptions(includeShadow: val),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _backdropOptions(l10n).map((opt) {
+                        return Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: ChoiceChip(
+                            label: Text(opt.$2),
+                            selected: _backdrop == opt.$1,
+                            onSelected: _isRecomposing
+                                ? null
+                                : (_) => _applyComposerOptions(backdrop: opt.$1),
+                          ),
+                        );
+                      }).toList(),
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -673,6 +792,7 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
                       _selectedItemType = item.itemType;
                       _draft = StudioDraftResult(
                         originalCopyPath: item.originalPath,
+                        rawCutoutPngPath: item.studioPngPath,
                         studioPngPath: item.studioPngPath,
                         backgroundRemoved: item.backgroundRemoved,
                         dominantColorHex: item.dominantColorHex,
@@ -705,7 +825,7 @@ class _StudioBeforeAfterCanvas extends StatelessWidget {
   final File originalFile;
   final File studioFile;
   final _CompareViewMode mode;
-  final _StudioBackdrop backdrop;
+  final StudioBackdropPreset backdrop;
   final double splitFraction;
   final ValueChanged<double> onSplitChanged;
 
@@ -731,13 +851,17 @@ class _StudioBeforeAfterCanvas extends StatelessWidget {
             Widget studioLayer() => Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (backdrop == _StudioBackdrop.white)
+                    if (backdrop == StudioBackdropPreset.pureWhite)
                       const ColoredBox(color: Colors.white)
+                    else if (backdrop == StudioBackdropPreset.editorialCream)
+                      const ColoredBox(color: Color(0xFFF5F4F0))
+                    else if (backdrop == StudioBackdropPreset.softStone)
+                      const ColoredBox(color: Color(0xFFEAE8E3))
                     else
                       const CustomPaint(painter: _CheckerboardPainter()),
                     Padding(
                       padding: const EdgeInsets.all(10),
-                      child: Image.file(studioFile, fit: BoxFit.contain),
+                      child: Image.file(studioFile, key: ValueKey(studioFile.path), fit: BoxFit.contain),
                     ),
                   ],
                 );

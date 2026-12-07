@@ -49,6 +49,11 @@ public class OutfitService : IOutfitService
         var remaining = await _quota.EnsureAndConsumeQuotaAsync(userId, AiOperationType.GenerateOutfits, cancellationToken);
         var closetById = closet.ToDictionary(g => g.Id);
         var language = request.Language is "en" ? "en" : "ar";
+        var count = Math.Clamp(request.Count, 1, 3);
+        var userGender = await _db.Users
+            .Where(u => u.Id == userId)
+            .Select(u => u.Gender)
+            .FirstOrDefaultAsync(cancellationToken) ?? "Unspecified";
 
         var rawFirst = await _gemini.GenerateOutfitsAsync(
             closet,
@@ -58,7 +63,9 @@ public class OutfitService : IOutfitService
             request.Preferences,
             language,
             correctionHint: null,
-            cancellationToken);
+            userGender: userGender,
+            count: count,
+            cancellationToken: cancellationToken);
 
         var validation = _validator.Validate(rawFirst, closetById);
         if (!validation.IsValid)
@@ -74,7 +81,9 @@ public class OutfitService : IOutfitService
                 request.Preferences,
                 language,
                 correctionHint: hint,
-                cancellationToken);
+                userGender: userGender,
+                count: count,
+                cancellationToken: cancellationToken);
 
             var retryValidation = _validator.Validate(rawRetry, closetById);
             if (retryValidation.ValidOutfits.Count == 0)

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:taqm_mobile/core/theme/taqm_theme.dart';
 import 'package:taqm_mobile/core/widgets/flat_lay_outfit_view.dart';
+import 'package:taqm_mobile/core/widgets/garment_image.dart';
 import 'package:taqm_mobile/core/widgets/tailor_widgets.dart';
 import 'package:taqm_mobile/data/models/taqm_models.dart';
 import 'package:taqm_mobile/features/closet/presentation/garment_detail_screen.dart';
@@ -21,6 +22,8 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
   final _occasionCtrl = TextEditingController();
   final _prefsCtrl = TextEditingController();
   bool _loading = false;
+  bool _savedCurrent = false;
+  int _pairingSeed = 0;
   String? _error;
   List<OutfitModel> _suggestions = [];
 
@@ -40,7 +43,8 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
     final hasShoes = closet.any((g) => g.category == GarmentCategory.shoes);
 
     if ((!hasTopBottom && !hasOnePiece) || !hasShoes) {
-      setState(() => _error = l10n.needMoreClothesError);
+      final gender = ref.read(preferencesProvider).gender;
+      setState(() => _error = gender == UserGender.male ? l10n.needMoreClothesMale : l10n.needMoreClothesError);
       return;
     }
 
@@ -50,6 +54,7 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
 
     setState(() {
       _loading = true;
+      _savedCurrent = false;
       _error = null;
     });
 
@@ -73,9 +78,10 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
               temperatureC: tempC,
               preferences: _prefsCtrl.text.trim().isEmpty ? null : _prefsCtrl.text.trim(),
               language: isAr ? 'ar' : 'en',
+              count: 1,
             );
 
-        for (final raw in rawOutfits) {
+        for (final raw in rawOutfits.take(1)) {
           final pieces = raw.itemIds.map((id) => byId[id]).whereType<GarmentModel>().toList();
           if (pieces.isEmpty) continue;
           built.add(_buildFlatLayOutfit(
@@ -119,30 +125,41 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
     final shoes = closet.where((g) => g.category == GarmentCategory.shoes).toList();
     final outer = closet.where((g) => g.category == GarmentCategory.outerwear).toList();
 
-    final results = <OutfitModel>[];
-    for (var i = 0; i < 3; i++) {
-      final pieces = <GarmentModel>[];
-      if (tops.isNotEmpty && bottoms.isNotEmpty) {
-        pieces.add(tops[i % tops.length]);
-        pieces.add(bottoms[i % bottoms.length]);
-      } else if (onePieces.isNotEmpty) {
-        pieces.add(onePieces[i % onePieces.length]);
-      }
-      if (shoes.isNotEmpty) pieces.add(shoes[i % shoes.length]);
-      if (outer.isNotEmpty && i == 1) pieces.add(outer.first);
+    final seed = _pairingSeed++;
+    final pieces = <GarmentModel>[];
+    if (tops.isNotEmpty && bottoms.isNotEmpty) {
+      pieces.add(tops[seed % tops.length]);
+      pieces.add(bottoms[(seed ~/ mathMax1(tops.length)) % bottoms.length]);
+    } else if (onePieces.isNotEmpty) {
+      pieces.add(onePieces[seed % onePieces.length]);
+    }
+    if (shoes.isNotEmpty) pieces.add(shoes[seed % shoes.length]);
+    if (outer.isNotEmpty && seed.isOdd) pieces.add(outer[seed % outer.length]);
 
-      results.add(_buildFlatLayOutfit(
-        name: isAr ? 'طقم مقترح ${i + 1}' : 'Curated Look ${i + 1}',
+    return [
+      _buildFlatLayOutfit(
+        name: isAr ? 'طقم منسق لك' : 'Tailored Look',
         occasion: occasion,
         reason: isAr
-            ? 'تنسيق محلي من قطع دولابك — سجّل دخولك لاستخدام تنسيق Gemini بالذكاء الاصطناعي.'
-            : 'Offline pairing from your closet — sign in for Gemini AI styling.',
+            ? 'تنسيق متكامل من قطع دولابك — سجّل دخولك لاستخدام تنسيق Gemini بالذكاء الاصطناعي.'
+            : 'Curated pairing from your closet — sign in for Gemini AI styling.',
         weather: weather,
         pieces: pieces,
         isAi: false,
-      ));
-    }
-    return results;
+      ),
+    ];
+  }
+
+  int mathMax1(int v) => v < 1 ? 1 : v;
+
+  Future<void> _saveSuggestion(OutfitModel outfit) async {
+    final l10n = AppLocalizations.of(context);
+    await ref.read(databaseProvider).saveOutfit(outfit, queueSync: true);
+    if (!mounted) return;
+    setState(() => _savedCurrent = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.outfitSaved)),
+    );
   }
 
   OutfitModel _buildFlatLayOutfit({
@@ -251,6 +268,11 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
               _FlatLayOutfitCard(
                 outfit: outfit,
                 actionLabel: l10n.openCanvas,
+                saveLabel: _savedCurrent ? l10n.outfitSaved : l10n.saveOutfit,
+                tryAnotherLabel: l10n.tryAnotherOutfit,
+                isSaved: _savedCurrent,
+                onSave: _savedCurrent ? null : () => _saveSuggestion(outfit),
+                onTryAnother: _loading ? null : _generate,
                 onOpenCanvas: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -304,12 +326,22 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
 class _FlatLayOutfitCard extends StatelessWidget {
   final OutfitModel outfit;
   final String actionLabel;
+  final String? saveLabel;
+  final String? tryAnotherLabel;
+  final bool isSaved;
+  final VoidCallback? onSave;
+  final VoidCallback? onTryAnother;
   final VoidCallback onOpenCanvas;
   final ValueChanged<String> onInspectPiece;
 
   const _FlatLayOutfitCard({
     required this.outfit,
     required this.actionLabel,
+    this.saveLabel,
+    this.tryAnotherLabel,
+    this.isSaved = false,
+    this.onSave,
+    this.onTryAnother,
     required this.onOpenCanvas,
     required this.onInspectPiece,
   });
@@ -324,7 +356,8 @@ class _FlatLayOutfitCard extends StatelessWidget {
         : FlatLayLayoutCalculator.arrange(garments);
 
     return PaperPatternCard(
-      padding: const EdgeInsets.all(14),
+      showStitchBorder: saveLabel != null,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -347,11 +380,78 @@ class _FlatLayOutfitCard extends StatelessWidget {
           const SizedBox(height: 12),
           FlatLayOutfitView(
             items: arranged,
-            height: 290,
+            height: 335,
             interactive: false,
             onSelectItem: (item) => onInspectPiece(item.garmentId),
           ),
+          if (garments.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 54,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: garments.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, idx) {
+                  final g = garments[idx];
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => onInspectPiece(g.id),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: cs.secondaryContainer.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 34,
+                            height: 38,
+                            child: GarmentImage(garment: g, fit: BoxFit.contain),
+                          ),
+                          const SizedBox(width: 6),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 110),
+                            child: Text(
+                              g.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
+          if (saveLabel != null && tryAnotherLabel != null) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: onSave,
+                    icon: Icon(isSaved ? Icons.check_circle_outline : Icons.bookmark_add_outlined, size: 18),
+                    label: Text(saveLabel!),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onTryAnother,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(tryAnotherLabel!),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
           OutlinedButton.icon(
             onPressed: onOpenCanvas,
             icon: const Icon(Icons.tune_rounded),

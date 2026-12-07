@@ -43,7 +43,8 @@ public class AuthService : IAuthService
             Email = normalizedEmail,
             PasswordHash = _passwordHasher.HashPassword(request.Password),
             DisplayName = request.DisplayName.Trim(),
-            PreferredLanguage = request.PreferredLanguage is "en" ? "en" : "ar"
+            PreferredLanguage = request.PreferredLanguage is "en" ? "en" : "ar",
+            Gender = NormalizeGender(request.Gender)
         };
 
         _db.Users.Add(user);
@@ -79,7 +80,8 @@ public class AuthService : IAuthService
                 Email = normalizedEmail,
                 DisplayName = string.IsNullOrWhiteSpace(payload.DisplayName) ? normalizedEmail.Split('@')[0] : payload.DisplayName,
                 GoogleSubjectId = payload.SubjectId,
-                PreferredLanguage = request.PreferredLanguage is "en" ? "en" : "ar"
+                PreferredLanguage = request.PreferredLanguage is "en" ? "en" : "ar",
+                Gender = NormalizeGender(request.Gender)
             };
             _db.Users.Add(user);
         }
@@ -152,6 +154,8 @@ public class AuthService : IAuthService
             user.Latitude = request.Latitude.Value;
         if (request.Longitude.HasValue)
             user.Longitude = request.Longitude.Value;
+        if (!string.IsNullOrWhiteSpace(request.Gender))
+            user.Gender = NormalizeGender(request.Gender);
 
         user.UpdatedAtUtc = DateTime.UtcNow;
         await _db.SaveChangesAsync(cancellationToken);
@@ -207,6 +211,13 @@ public class AuthService : IAuthService
         return new AuthResponse(accessToken, rawRefresh, expiresAt, MapProfile(user, limit, used));
     }
 
+    private static string NormalizeGender(string? raw) => raw?.Trim().ToLowerInvariant() switch
+    {
+        "male" or "m" => "Male",
+        "female" or "f" => "Female",
+        _ => "Unspecified"
+    };
+
     private static UserProfileDto MapProfile(User user, int limit, int used) => new(
         user.Id,
         user.Email,
@@ -216,5 +227,6 @@ public class AuthService : IAuthService
         user.Latitude,
         user.Longitude,
         limit,
-        used);
+        used,
+        user.Gender);
 }

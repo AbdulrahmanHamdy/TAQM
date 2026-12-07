@@ -356,7 +356,7 @@ abstract class AppLocalizations {
   /// No description provided for @stylistSubtitle.
   ///
   /// In ar, this message translates to:
-  /// **'احكيلي المناسبة أو المود والطقس، وهنطلّع ٣ أطقم من دولابك الفعلي.'**
+  /// **'احكيلي المناسبة أو المود والطقس، وهنطلّعلك طقم متناسق في المرة من دولابك الفعلي.'**
   String get stylistSubtitle;
 
   /// No description provided for @occasionLabel.
@@ -386,13 +386,13 @@ abstract class AppLocalizations {
   /// No description provided for @generateOutfits.
   ///
   /// In ar, this message translates to:
-  /// **'صمّملي ٣ أطقم'**
+  /// **'صمّملي طقم'**
   String get generateOutfits;
 
   /// No description provided for @generatingOutfits.
   ///
   /// In ar, this message translates to:
-  /// **'بنفصّل ٣ أطقم من دولابك...'**
+  /// **'بنفصّل طقم متناسق من دولابك...'**
   String get generatingOutfits;
 
   /// No description provided for @openCanvas.
@@ -1318,6 +1318,126 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'نصيحة: صوّر القطعة بمفردها على سطح أو بخلفية واضحة لأدق عزل مجاني على الجهاز.'**
   String get studioLimitationNote;
+
+  /// No description provided for @tryAnotherOutfit.
+  ///
+  /// In ar, this message translates to:
+  /// **'جرّب طقم تاني'**
+  String get tryAnotherOutfit;
+
+  /// No description provided for @needMoreClothesMale.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف على الأقل تيشيرت أو قميص وبنطلون وحذاء عشان نقدر نبني لك طقم متكامل.'**
+  String get needMoreClothesMale;
+
+  /// No description provided for @genderLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'نوع الحساب (الستايل)'**
+  String get genderLabel;
+
+  /// No description provided for @genderMale.
+  ///
+  /// In ar, this message translates to:
+  /// **'ذكر (رجالي)'**
+  String get genderMale;
+
+  /// No description provided for @genderFemale.
+  ///
+  /// In ar, this message translates to:
+  /// **'أنثى (حريمي)'**
+  String get genderFemale;
+
+  /// No description provided for @genderPromptTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حدد نوع حسابك لتنسيق أدق'**
+  String get genderPromptTitle;
+
+  /// No description provided for @genderPromptSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختار رجالي أو حريمي عشان طقم ينسّق الملابس وفحص اللبس والقطع حسب ذوقك.'**
+  String get genderPromptSubtitle;
+
+  /// No description provided for @studioFilterLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'فلاتر العزل والاستوديو'**
+  String get studioFilterLabel;
+
+  /// No description provided for @studioFilterNatural.
+  ///
+  /// In ar, this message translates to:
+  /// **'أصلي'**
+  String get studioFilterNatural;
+
+  /// No description provided for @studioFilterStudioCrisp.
+  ///
+  /// In ar, this message translates to:
+  /// **'استوديو ناصع'**
+  String get studioFilterStudioCrisp;
+
+  /// No description provided for @studioFilterWarm.
+  ///
+  /// In ar, this message translates to:
+  /// **'دافئ'**
+  String get studioFilterWarm;
+
+  /// No description provided for @studioFilterCool.
+  ///
+  /// In ar, this message translates to:
+  /// **'صافي'**
+  String get studioFilterCool;
+
+  /// No description provided for @studioFilterVibrant.
+  ///
+  /// In ar, this message translates to:
+  /// **'ألوان زاهية'**
+  String get studioFilterVibrant;
+
+  /// No description provided for @studioFilterMatte.
+  ///
+  /// In ar, this message translates to:
+  /// **'مطفي هادئ'**
+  String get studioFilterMatte;
+
+  /// No description provided for @studioBackdropLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'خلفية الـ Composer'**
+  String get studioBackdropLabel;
+
+  /// No description provided for @studioBackdropCream.
+  ///
+  /// In ar, this message translates to:
+  /// **'كريمي'**
+  String get studioBackdropCream;
+
+  /// No description provided for @studioBackdropStone.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمادي دافئ'**
+  String get studioBackdropStone;
+
+  /// No description provided for @studioShadowLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'ظل ناعم'**
+  String get studioShadowLabel;
+
+  /// No description provided for @studioTypeDress.
+  ///
+  /// In ar, this message translates to:
+  /// **'فستان'**
+  String get studioTypeDress;
+
+  /// No description provided for @studioTypeSkirt.
+  ///
+  /// In ar, this message translates to:
+  /// **'جيبة'**
+  String get studioTypeSkirt;
 }
 
 class _AppLocalizationsDelegate

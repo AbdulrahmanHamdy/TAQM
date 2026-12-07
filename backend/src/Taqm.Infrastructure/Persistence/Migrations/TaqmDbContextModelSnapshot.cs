@@ -354,6 +354,13 @@ namespace Taqm.Infrastructure.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<string>("Gender")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasDefaultValue("Unspecified");
+
                     b.Property<string>("GoogleSubjectId")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");

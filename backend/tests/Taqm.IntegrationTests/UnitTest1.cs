@@ -164,6 +164,8 @@ public class AuthAndGarmentEndpointTests : IClassFixture<TaqmWebApplicationFacto
                 It.IsAny<string?>(),
                 It.IsAny<string>(),
                 It.IsAny<string?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(() =>
             {
@@ -275,6 +277,7 @@ public class AuthAndGarmentEndpointTests : IClassFixture<TaqmWebApplicationFacto
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new RawFitCheckAnalysis(
                 "CouldBeBetter",
@@ -295,6 +298,7 @@ public class AuthAndGarmentEndpointTests : IClassFixture<TaqmWebApplicationFacto
                 It.IsAny<string>(),
                 It.IsAny<string?>(),
                 It.IsAny<IReadOnlyList<string>>(),
+                It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new RawImproveOutfitResult(

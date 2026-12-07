@@ -106,6 +106,8 @@ public interface IGeminiService
         string? preferences,
         string language,
         string? correctionHint = null,
+        string userGender = "Unspecified",
+        int count = 1,
         CancellationToken cancellationToken = default);
 
     Task<RawFitCheckAnalysis> AnalyzeFitCheckAsync(
@@ -113,6 +115,7 @@ public interface IGeminiService
         string mimeType,
         string occasion,
         string language,
+        string userGender = "Unspecified",
         CancellationToken cancellationToken = default);
 
     Task<RawImproveOutfitResult> ImproveFitFromClosetAsync(
@@ -121,6 +124,7 @@ public interface IGeminiService
         string? fitCheckSummary,
         IReadOnlyList<string> detectedItems,
         string language,
+        string userGender = "Unspecified",
         CancellationToken cancellationToken = default);
 
     Task<byte[]?> ExtractIsolatedGarmentAsync(

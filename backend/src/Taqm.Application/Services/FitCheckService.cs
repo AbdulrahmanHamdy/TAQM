@@ -42,12 +42,18 @@ public class FitCheckService : IFitCheckService
         var safeOccasion = string.IsNullOrWhiteSpace(occasion) ? "Casual" : occasion.Trim();
         var lang = language is "en" ? "en" : "ar";
 
+        var userGender = await _db.Users
+            .Where(u => u.Id == userId)
+            .Select(u => u.Gender)
+            .FirstOrDefaultAsync(cancellationToken) ?? "Unspecified";
+
         var remaining = await _quota.EnsureAndConsumeQuotaAsync(userId, AiOperationType.FitCheck, cancellationToken);
         var raw = await _gemini.AnalyzeFitCheckAsync(
             processed.CleanImageBytes,
             processed.ContentType,
             safeOccasion,
             lang,
+            userGender,
             cancellationToken);
 
         var normalizedVerdict = string.Equals(raw.Verdict, "LookingGood", StringComparison.OrdinalIgnoreCase)
@@ -102,6 +108,11 @@ public class FitCheckService : IFitCheckService
                 RemainingDailyQuota: Math.Max(0, 25 - used));
         }
 
+        var userGender = await _db.Users
+            .Where(u => u.Id == userId)
+            .Select(u => u.Gender)
+            .FirstOrDefaultAsync(cancellationToken) ?? "Unspecified";
+
         var remaining = await _quota.EnsureAndConsumeQuotaAsync(userId, AiOperationType.FitCheck, cancellationToken);
         var closetById = closet.ToDictionary(g => g.Id);
 
@@ -111,6 +122,7 @@ public class FitCheckService : IFitCheckService
             request.FitCheckSummary,
             request.DetectedItems ?? new List<string>(),
             lang,
+            userGender,
             cancellationToken);
 
         // Strictly validate EVERY garment ID belongs to the authenticated user's own closet.

@@ -20,6 +20,7 @@ import 'package:taqm_mobile/features/closet/presentation/closet_screen.dart';
 import 'package:taqm_mobile/features/fit_check/presentation/fit_check_screen.dart';
 import 'package:taqm_mobile/features/home/presentation/home_screen.dart';
 import 'package:taqm_mobile/features/studio/presentation/clothing_studio_screen.dart';
+import 'package:taqm_mobile/features/stylist/presentation/stylist_screen.dart';
 import 'package:taqm_mobile/l10n/app_localizations.dart';
 import 'package:taqm_mobile/providers/app_providers.dart';
 
@@ -441,5 +442,82 @@ void main() {
       final afterDelete = await db.getAllStudioPhotos();
       expect(afterDelete, isEmpty);
     });
+
+    test('recomposes cutout with studio filter, pure white backdrop, and shadow cleanly', () async {
+      final tempDir = await Directory.systemTemp.createTemp('taqm_composer_test_');
+      addTearDown(() async {
+        if (await tempDir.exists()) await tempDir.delete(recursive: true);
+      });
+
+      final canvas = img.Image(width: 100, height: 100, numChannels: 4);
+      img.fill(canvas, color: img.ColorRgba8(0, 0, 0, 0));
+      img.fillRect(canvas, x1: 25, y1: 25, x2: 75, y2: 75, color: img.ColorRgba8(40, 70, 110, 255));
+
+      final sourcePath = p.join(tempDir.path, 'composer_src.png');
+      await File(sourcePath).writeAsBytes(img.encodePng(canvas), flush: true);
+
+      final service = ClothingStudioService();
+      final outDir = Directory(p.join(tempDir.path, 'out'));
+      final draft = await service.processPhoto(
+        sourceFile: File(sourcePath),
+        outputDirectoryOverride: outDir,
+        skipMlKitForTest: true,
+      );
+
+      final recomposed = await service.recompose(
+        current: draft,
+        filterPreset: StudioFilterPreset.warmEditorial,
+        backdropPreset: StudioBackdropPreset.pureWhite,
+        includeShadow: true,
+        outputDirectoryOverride: outDir,
+      );
+
+      final decoded = img.decodePng(File(recomposed.studioPngPath).readAsBytesSync())!;
+      final corner = decoded.getPixel(1, 1);
+      expect(corner.r.toInt(), 255);
+      expect(corner.g.toInt(), 255);
+      expect(corner.b.toInt(), 255);
+      expect(corner.a.toInt(), 255);
+    });
+
+    testWidgets('StylistScreen adapts empty closet message to Male profile & shows single outfit CTA', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            garmentsStreamProvider.overrideWith((_) => Stream.value(const <GarmentModel>[])),
+            outfitsStreamProvider.overrideWith((_) => Stream.value(const <OutfitModel>[])),
+            weatherForecastProvider.overrideWith((_) async => const []),
+            preferencesProvider.overrideWith(_TestMalePrefsNotifier.new),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            theme: TaqmTheme.light(),
+            home: const StylistScreen(),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('صمّملي طقم'), findsOneWidget);
+
+      await tester.tap(find.text('صمّملي طقم'));
+      await tester.pump();
+      expect(find.textContaining('تيشيرت أو قميص'), findsOneWidget);
+    });
   });
+}
+
+class _TestMalePrefsNotifier extends AppPreferencesNotifier {
+  @override
+  AppPreferencesState build() => AppPreferencesState(
+        locale: const Locale('ar'),
+        themeMode: ThemeMode.light,
+        city: TaqmTheme.computeAdaptiveAccent(['#30343B']).hashCode == 0
+            ? throw StateError('unreachable')
+            : super.build().city,
+        gender: UserGender.male,
+      );
 }

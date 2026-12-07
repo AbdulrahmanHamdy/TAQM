@@ -141,7 +141,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get stylistSubtitle =>
-      'احكيلي المناسبة أو المود والطقس، وهنطلّع ٣ أطقم من دولابك الفعلي.';
+      'احكيلي المناسبة أو المود والطقس، وهنطلّعلك طقم متناسق في المرة من دولابك الفعلي.';
 
   @override
   String get occasionLabel => 'رايح فين النهاردة؟';
@@ -157,10 +157,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get preferencesLabel => 'تفضيلات إضافية (اختياري)';
 
   @override
-  String get generateOutfits => 'صمّملي ٣ أطقم';
+  String get generateOutfits => 'صمّملي طقم';
 
   @override
-  String get generatingOutfits => 'بنفصّل ٣ أطقم من دولابك...';
+  String get generatingOutfits => 'بنفصّل طقم متناسق من دولابك...';
 
   @override
   String get openCanvas => 'افتح على الطاولة';
@@ -651,4 +651,66 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get studioLimitationNote =>
       'نصيحة: صوّر القطعة بمفردها على سطح أو بخلفية واضحة لأدق عزل مجاني على الجهاز.';
+
+  @override
+  String get tryAnotherOutfit => 'جرّب طقم تاني';
+
+  @override
+  String get needMoreClothesMale =>
+      'أضف على الأقل تيشيرت أو قميص وبنطلون وحذاء عشان نقدر نبني لك طقم متكامل.';
+
+  @override
+  String get genderLabel => 'نوع الحساب (الستايل)';
+
+  @override
+  String get genderMale => 'ذكر (رجالي)';
+
+  @override
+  String get genderFemale => 'أنثى (حريمي)';
+
+  @override
+  String get genderPromptTitle => 'حدد نوع حسابك لتنسيق أدق';
+
+  @override
+  String get genderPromptSubtitle =>
+      'اختار رجالي أو حريمي عشان طقم ينسّق الملابس وفحص اللبس والقطع حسب ذوقك.';
+
+  @override
+  String get studioFilterLabel => 'فلاتر العزل والاستوديو';
+
+  @override
+  String get studioFilterNatural => 'أصلي';
+
+  @override
+  String get studioFilterStudioCrisp => 'استوديو ناصع';
+
+  @override
+  String get studioFilterWarm => 'دافئ';
+
+  @override
+  String get studioFilterCool => 'صافي';
+
+  @override
+  String get studioFilterVibrant => 'ألوان زاهية';
+
+  @override
+  String get studioFilterMatte => 'مطفي هادئ';
+
+  @override
+  String get studioBackdropLabel => 'خلفية الـ Composer';
+
+  @override
+  String get studioBackdropCream => 'كريمي';
+
+  @override
+  String get studioBackdropStone => 'رمادي دافئ';
+
+  @override
+  String get studioShadowLabel => 'ظل ناعم';
+
+  @override
+  String get studioTypeDress => 'فستان';
+
+  @override
+  String get studioTypeSkirt => 'جيبة';
 }

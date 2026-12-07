@@ -17,6 +17,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _passwordCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   bool _isRegister = false;
+  UserGender _registerGender = UserGender.male;
 
   @override
   void dispose() {
@@ -30,10 +31,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     if (!_formKey.currentState!.validate()) return;
     final notifier = ref.read(authProvider.notifier);
     if (_isRegister) {
+      await ref.read(preferencesProvider.notifier).setGender(_registerGender, syncRemote: false);
       await notifier.register(
         _emailCtrl.text.trim(),
         _passwordCtrl.text,
         _nameCtrl.text.trim(),
+        gender: _registerGender,
       );
     } else {
       await notifier.login(_emailCtrl.text.trim(), _passwordCtrl.text);
@@ -106,6 +109,25 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 prefixIcon: const Icon(Icons.person_outline_rounded),
                               ),
                               validator: (v) => (v == null || v.trim().length < 2) ? l10n.displayName : null,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(l10n.genderLabel, style: Theme.of(context).textTheme.labelMedium),
+                            const SizedBox(height: 6),
+                            SegmentedButton<UserGender>(
+                              segments: [
+                                ButtonSegment(
+                                  value: UserGender.male,
+                                  icon: const Icon(Icons.male_rounded, size: 17),
+                                  label: Text(l10n.genderMale),
+                                ),
+                                ButtonSegment(
+                                  value: UserGender.female,
+                                  icon: const Icon(Icons.female_rounded, size: 17),
+                                  label: Text(l10n.genderFemale),
+                                ),
+                              ],
+                              selected: {_registerGender},
+                              onSelectionChanged: (s) => setState(() => _registerGender = s.first),
                             ),
                             const SizedBox(height: 12),
                           ],

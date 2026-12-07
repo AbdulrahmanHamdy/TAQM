@@ -7,6 +7,7 @@ public class User : BaseEntity
     public string DisplayName { get; set; } = string.Empty;
     public string? GoogleSubjectId { get; set; }
     public string PreferredLanguage { get; set; } = "ar";
+    public string Gender { get; set; } = "Unspecified";
     public string City { get; set; } = "Cairo";
     public double Latitude { get; set; } = 30.0444;
     public double Longitude { get; set; } = 31.2357;

@@ -15,7 +15,7 @@ public class AiQuotaService : IAiQuotaService
     public AiQuotaService(ITaqmDbContext db, IConfiguration configuration)
     {
         _db = db;
-        _defaultDailyQuota = int.TryParse(configuration["Gemini:DailyQuotaPerUser"], out var q) && q > 0 ? q : 25;
+        _defaultDailyQuota = int.TryParse(configuration["Gemini:DailyQuotaPerUser"], out var q) && q > 0 ? q : 120;
     }
 
     public async Task<(int Limit, int Used)> GetUsageTodayAsync(Guid userId, CancellationToken cancellationToken = default)

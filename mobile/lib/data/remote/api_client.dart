@@ -131,6 +131,7 @@ class TaqmApiClient {
     required String password,
     required String displayName,
     required String language,
+    String gender = 'Unspecified',
   }) async {
     try {
       final resp = await dio.post<Map<String, dynamic>>(
@@ -140,6 +141,7 @@ class TaqmApiClient {
           'password': password,
           'displayName': displayName,
           'preferredLanguage': language,
+          'gender': gender,
         },
       );
       return resp.data!;
@@ -166,11 +168,42 @@ class TaqmApiClient {
   Future<Map<String, dynamic>> googleSignIn({
     required String idToken,
     required String language,
+    String? gender,
   }) async {
     try {
       final resp = await dio.post<Map<String, dynamic>>(
         '/auth/google',
-        data: {'idToken': idToken, 'preferredLanguage': language},
+        data: {
+          'idToken': idToken,
+          'preferredLanguage': language,
+          'gender': ?gender,
+        },
+      );
+      return resp.data!;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> updateProfile({
+    String? displayName,
+    String? preferredLanguage,
+    String? city,
+    double? latitude,
+    double? longitude,
+    String? gender,
+  }) async {
+    try {
+      final resp = await dio.put<Map<String, dynamic>>(
+        '/auth/me',
+        data: {
+          'displayName': ?displayName,
+          'preferredLanguage': ?preferredLanguage,
+          'city': ?city,
+          'latitude': ?latitude,
+          'longitude': ?longitude,
+          'gender': ?gender,
+        },
       );
       return resp.data!;
     } on DioException catch (e) {
@@ -316,6 +349,7 @@ class TaqmApiClient {
     double? temperatureC,
     String? preferences,
     required String language,
+    int count = 1,
   }) async {
     try {
       final resp = await dio.post<Map<String, dynamic>>(
@@ -326,6 +360,7 @@ class TaqmApiClient {
           'temperatureC': temperatureC,
           'preferences': preferences,
           'language': language,
+          'count': count,
         },
       );
       final list = (resp.data?['outfits'] as List<dynamic>? ?? []);

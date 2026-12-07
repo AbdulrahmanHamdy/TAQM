@@ -90,6 +90,44 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
 
+          if (prefs.gender == UserGender.unspecified) ...[
+            PaperPatternCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.genderPromptTitle, style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.genderPromptSubtitle,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => ref.read(preferencesProvider.notifier).setGender(UserGender.male),
+                          icon: const Icon(Icons.male_rounded, size: 18),
+                          label: Text(l10n.genderMale),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => ref.read(preferencesProvider.notifier).setGender(UserGender.female),
+                          icon: const Icon(Icons.female_rounded, size: 18),
+                          label: Text(l10n.genderFemale),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
           // Prominent Fit Check AI Card
           PaperPatternCard(
             showStitchBorder: true,

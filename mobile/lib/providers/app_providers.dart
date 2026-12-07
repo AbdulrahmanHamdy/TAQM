@@ -72,26 +72,45 @@ final isOnlineProvider = StreamProvider<bool>((ref) async* {
   }
 });
 
+enum UserGender {
+  unspecified('Unspecified'),
+  male('Male'),
+  female('Female');
+
+  final String apiValue;
+  const UserGender(this.apiValue);
+
+  static UserGender fromApiString(String? val) => switch (val?.trim().toLowerCase()) {
+        'male' => UserGender.male,
+        'female' => UserGender.female,
+        _ => UserGender.unspecified,
+      };
+}
+
 class AppPreferencesState {
   final Locale locale;
   final ThemeMode themeMode;
   final CityPreset city;
+  final UserGender gender;
 
   const AppPreferencesState({
     required this.locale,
     required this.themeMode,
     required this.city,
+    this.gender = UserGender.unspecified,
   });
 
   AppPreferencesState copyWith({
     Locale? locale,
     ThemeMode? themeMode,
     CityPreset? city,
+    UserGender? gender,
   }) =>
       AppPreferencesState(
         locale: locale ?? this.locale,
         themeMode: themeMode ?? this.themeMode,
         city: city ?? this.city,
+        gender: gender ?? this.gender,
       );
 }
 
@@ -99,6 +118,7 @@ class AppPreferencesNotifier extends Notifier<AppPreferencesState> {
   static const _langKey = 'taqm_lang';
   static const _themeKey = 'taqm_theme';
   static const _cityKey = 'taqm_city_en';
+  static const _genderKey = 'taqm_gender';
 
   @override
   AppPreferencesState build() {
@@ -115,6 +135,7 @@ class AppPreferencesNotifier extends Notifier<AppPreferencesState> {
     final lang = prefs.getString(_langKey) ?? 'ar';
     final themeStr = prefs.getString(_themeKey) ?? 'system';
     final cityEn = prefs.getString(_cityKey) ?? 'Cairo';
+    final genderStr = prefs.getString(_genderKey);
 
     final theme = switch (themeStr) {
       'light' => ThemeMode.light,
@@ -125,7 +146,12 @@ class AppPreferencesNotifier extends Notifier<AppPreferencesState> {
       (c) => c.nameEn == cityEn,
       orElse: () => WeatherService.presets.first,
     );
-    state = AppPreferencesState(locale: Locale(lang), themeMode: theme, city: city);
+    state = AppPreferencesState(
+      locale: Locale(lang),
+      themeMode: theme,
+      city: city,
+      gender: UserGender.fromApiString(genderStr),
+    );
   }
 
   Future<void> setLocale(Locale locale) async {
@@ -149,6 +175,15 @@ class AppPreferencesNotifier extends Notifier<AppPreferencesState> {
     state = state.copyWith(city: city);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_cityKey, city.nameEn);
+  }
+
+  Future<void> setGender(UserGender gender, {bool syncRemote = true}) async {
+    state = state.copyWith(gender: gender);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_genderKey, gender.apiValue);
+    if (syncRemote && ref.read(authProvider).isAuthenticated) {
+      unawaited(ref.read(apiClientProvider).updateProfile(gender: gender.apiValue).catchError((_) => <String, dynamic>{}));
+    }
   }
 }
 
@@ -244,15 +279,22 @@ class AuthNotifier extends Notifier<AuthSessionState> {
     }
   }
 
-  Future<bool> register(String email, String password, String displayName) async {
+  Future<bool> register(
+    String email,
+    String password,
+    String displayName, {
+    UserGender gender = UserGender.unspecified,
+  }) async {
     state = state.copyWith(isBusy: true, error: null);
     try {
       final lang = ref.read(preferencesProvider).locale.languageCode;
+      final effectiveGender = gender == UserGender.unspecified ? ref.read(preferencesProvider).gender : gender;
       final data = await ref.read(apiClientProvider).register(
             email: email,
             password: password,
             displayName: displayName,
             language: lang,
+            gender: effectiveGender.apiValue,
           );
       await _applyAuthPayload(data);
       return true;
@@ -274,10 +316,11 @@ class AuthNotifier extends Notifier<AuthSessionState> {
         );
         return false;
       }
-      final lang = ref.read(preferencesProvider).locale.languageCode;
+      final prefsState = ref.read(preferencesProvider);
       final data = await ref.read(apiClientProvider).googleSignIn(
             idToken: outcome.idToken!,
-            language: lang,
+            language: prefsState.locale.languageCode,
+            gender: prefsState.gender == UserGender.unspecified ? null : prefsState.gender.apiValue,
           );
       await _applyAuthPayload(data);
       return true;
@@ -301,6 +344,14 @@ class AuthNotifier extends Notifier<AuthSessionState> {
     );
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_offlineKey, false);
+
+    final serverGender = UserGender.fromApiString(user['gender'] as String?);
+    final localGender = ref.read(preferencesProvider).gender;
+    if (serverGender != UserGender.unspecified && localGender == UserGender.unspecified) {
+      await ref.read(preferencesProvider.notifier).setGender(serverGender, syncRemote: false);
+    } else if (serverGender == UserGender.unspecified && localGender != UserGender.unspecified) {
+      unawaited(ref.read(apiClientProvider).updateProfile(gender: localGender.apiValue).catchError((_) => <String, dynamic>{}));
+    }
 
     state = AuthSessionState(
       initialized: true,

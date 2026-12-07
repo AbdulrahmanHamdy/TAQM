@@ -42,6 +42,7 @@ public class TaqmDbContext : DbContext, ITaqmDbContext
             entity.Property(u => u.Email).HasMaxLength(256).IsRequired();
             entity.Property(u => u.DisplayName).HasMaxLength(80).IsRequired();
             entity.Property(u => u.PreferredLanguage).HasMaxLength(8).IsRequired();
+            entity.Property(u => u.Gender).HasMaxLength(16).HasDefaultValue("Unspecified").IsRequired();
             entity.Property(u => u.City).HasMaxLength(80).IsRequired();
             entity.Property(u => u.GoogleSubjectId).HasMaxLength(128);
         });
