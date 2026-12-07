@@ -1,17 +1,25 @@
+import 'dart:io';
 import 'package:drift/native.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:taqm_mobile/core/theme/taqm_theme.dart';
 import 'package:taqm_mobile/core/widgets/flat_lay_outfit_view.dart';
 import 'package:taqm_mobile/data/local/app_database.dart';
 import 'package:taqm_mobile/data/models/taqm_models.dart';
+import 'package:taqm_mobile/data/remote/api_client.dart';
 import 'package:taqm_mobile/data/services/background_removal_service.dart';
+import 'package:taqm_mobile/data/services/clothing_studio_service.dart';
+import 'package:taqm_mobile/data/services/google_auth_helper.dart';
 import 'package:taqm_mobile/features/closet/presentation/closet_screen.dart';
 import 'package:taqm_mobile/features/fit_check/presentation/fit_check_screen.dart';
 import 'package:taqm_mobile/features/home/presentation/home_screen.dart';
+import 'package:taqm_mobile/features/studio/presentation/clothing_studio_screen.dart';
 import 'package:taqm_mobile/l10n/app_localizations.dart';
 import 'package:taqm_mobile/providers/app_providers.dart';
 
@@ -260,6 +268,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.text('Fit Check AI'), findsOneWidget);
+      expect(find.text('Clothing Photo Studio'), findsOneWidget);
       expect(find.text("Today's Outfit"), findsOneWidget);
     });
 
@@ -284,6 +293,153 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.text('فحص الإطلالة بالذكاء الاصطناعي'), findsOneWidget);
       expect(find.text('قيّم الإطلالة'), findsOneWidget);
+    });
+
+    testWidgets('renders ClothingStudioScreen in English and Arabic RTL with item chips', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            studioPhotosStreamProvider.overrideWith((_) => Stream.value(const <StudioPhotoModel>[])),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            theme: TaqmTheme.light(),
+            home: const ClothingStudioScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Clothing Photo Studio'), findsOneWidget);
+      expect(find.text('100% Free On-Device'), findsOneWidget);
+      expect(find.text('T-shirt'), findsOneWidget);
+      expect(find.text('Shoes'), findsOneWidget);
+      expect(find.text('Take Photo'), findsOneWidget);
+      expect(find.text('Choose from Gallery'), findsOneWidget);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            studioPhotosStreamProvider.overrideWith((_) => Stream.value(const <StudioPhotoModel>[])),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            theme: TaqmTheme.light(),
+            home: const ClothingStudioScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('استوديو تصوير الملابس'), findsOneWidget);
+      expect(find.text('مجاني 100% على جهازك'), findsOneWidget);
+      expect(find.text('تيشيرت'), findsOneWidget);
+    });
+  });
+
+  group('Google Sign-In Error Mapping & Auth Config Safety', () {
+    test('maps cancellation, missing OAuth config, Firebase exceptions, and backend 503 cleanly', () {
+      expect(
+        GoogleAuthHelper.mapGoogleException(
+          const GoogleSignInException(code: GoogleSignInExceptionCode.canceled),
+        ),
+        contains('canceled'),
+      );
+      expect(
+        GoogleAuthHelper.mapGoogleException(
+          const GoogleSignInException(code: GoogleSignInExceptionCode.clientConfigurationError),
+        ),
+        contains('google-services.json'),
+      );
+      expect(
+        GoogleAuthHelper.mapFirebaseAuthException(
+          FirebaseAuthException(code: 'account-exists-with-different-credential'),
+        ),
+        contains('different sign-in method'),
+      );
+      expect(
+        GoogleAuthHelper.formatAuthError(
+          ApiException('Google not configured', statusCode: 503),
+          isArabic: true,
+        ),
+        contains('GoogleAuth:ClientId'),
+      );
+    });
+  });
+
+  group('Free On-Device Clothing Photo Studio Engine & Persistence', () {
+    test('preserves original file, crops transparent PNG, enhances contrast, and supports cancellation', () async {
+      final tempDir = await Directory.systemTemp.createTemp('taqm_studio_test_');
+      addTearDown(() async {
+        if (await tempDir.exists()) await tempDir.delete(recursive: true);
+      });
+
+      final canvas = img.Image(width: 140, height: 140, numChannels: 4);
+      img.fill(canvas, color: img.ColorRgba8(0, 0, 0, 0));
+      img.fillRect(canvas, x1: 45, y1: 40, x2: 95, y2: 100, color: img.ColorRgba8(35, 55, 95, 255));
+
+      final sourcePath = p.join(tempDir.path, 'user_camera_shirt.png');
+      final origBytes = img.encodePng(canvas);
+      await File(sourcePath).writeAsBytes(origBytes, flush: true);
+
+      final service = ClothingStudioService();
+      final result = await service.processPhoto(
+        sourceFile: File(sourcePath),
+        outputDirectoryOverride: Directory(p.join(tempDir.path, 'studio_out')),
+        skipMlKitForTest: true,
+      );
+
+      expect(File(sourcePath).readAsBytesSync(), origBytes); // Never overwrites original
+      expect(File(result.originalCopyPath).existsSync(), isTrue);
+      expect(File(result.studioPngPath).existsSync(), isTrue);
+      expect(result.backgroundRemoved, isTrue);
+
+      final decodedOut = img.decodePng(File(result.studioPngPath).readAsBytesSync());
+      expect(decodedOut, isNotNull);
+      expect(decodedOut!.width, lessThan(140)); // Excess empty transparent border trimmed tightly
+
+      final canceled = StudioCancellationToken()..cancel();
+      expect(
+        () => service.processPhoto(
+          sourceFile: File(sourcePath),
+          cancelToken: canceled,
+          outputDirectoryOverride: Directory(p.join(tempDir.path, 'studio_canceled')),
+          skipMlKitForTest: true,
+        ),
+        throwsA(isA<StudioCancellationException>()),
+      );
+    });
+
+    test('persists and deletes StudioPhotos cleanly in Drift database v3', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+
+      final now = DateTime.now().toUtc();
+      await db.upsertStudioPhoto(
+        StudioPhotoModel(
+          id: 'st-1',
+          itemType: 'Jacket',
+          originalPath: '/tmp/orig.jpg',
+          studioPngPath: '/tmp/studio.png',
+          dominantColorHex: '#30343B',
+          dominantColorName: 'Charcoal',
+          backgroundRemoved: true,
+          enhancementMethod: 'on_device_studio_enhance',
+          createdAt: now,
+        ),
+      );
+
+      final saved = await db.getAllStudioPhotos();
+      expect(saved.length, 1);
+      expect(saved.first.itemType, 'Jacket');
+
+      await db.deleteStudioPhoto('st-1');
+      final afterDelete = await db.getAllStudioPhotos();
+      expect(afterDelete, isEmpty);
     });
   });
 }

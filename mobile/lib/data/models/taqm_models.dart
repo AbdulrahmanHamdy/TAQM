@@ -466,3 +466,29 @@ class ImproveOutfitResult {
         remainingDailyQuota: (json['remainingDailyQuota'] as num?)?.toInt() ?? 0,
       );
 }
+
+class StudioPhotoModel {
+  final String id;
+  final String itemType;
+  final String originalPath;
+  final String studioPngPath;
+  final String dominantColorHex;
+  final String dominantColorName;
+  final bool backgroundRemoved;
+  final String enhancementMethod;
+  final String? garmentId;
+  final DateTime createdAt;
+
+  const StudioPhotoModel({
+    required this.id,
+    required this.itemType,
+    required this.originalPath,
+    required this.studioPngPath,
+    required this.dominantColorHex,
+    required this.dominantColorName,
+    required this.backgroundRemoved,
+    required this.enhancementMethod,
+    this.garmentId,
+    required this.createdAt,
+  });
+}

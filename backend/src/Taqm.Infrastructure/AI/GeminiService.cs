@@ -490,7 +490,17 @@ public class GeminiService : IGeminiService
                     {
                         new
                         {
-                            text = "Extract ONLY the single primary clothing garment from this photo. Remove any person, body, hands, face, mannequin, hanger, and background completely. Present ONLY that isolated garment neatly laid flat from the front (editorial catalog flat-lay) preserving its exact color, fabric, buttons, seams, and pattern, centered on a solid pure white (#FFFFFF) background with no cast shadows or extra items."
+                            text = "Create professional e-commerce product photography from the provided clothing image.\n\n" +
+                                   "Isolate the original clothing item and remove its background.\n\n" +
+                                   "Improve lighting, exposure, sharpness, fabric texture, and overall image clarity.\n\n" +
+                                   "Preserve the EXACT original garment design, colors, logos, graphics, patterns, stitching, buttons, zippers, proportions, and construction.\n\n" +
+                                   "Do not invent new details.\n" +
+                                   "Do not change the clothing style.\n" +
+                                   "Do not redesign the garment.\n" +
+                                   "Do not add accessories.\n" +
+                                   "Do not remove existing garment details.\n\n" +
+                                   "Produce a clean, realistic, high-quality product photograph with a transparent or pure white background.\n\n" +
+                                   "The final result must accurately represent the original physical product."
                         },
                         new
                         {

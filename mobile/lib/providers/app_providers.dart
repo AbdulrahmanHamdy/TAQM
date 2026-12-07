@@ -2,15 +2,15 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:taqm_mobile/core/constants/app_config.dart';
 import 'package:taqm_mobile/core/theme/taqm_theme.dart';
 import 'package:taqm_mobile/data/local/app_database.dart';
 import 'package:taqm_mobile/data/models/taqm_models.dart';
 import 'package:taqm_mobile/data/remote/api_client.dart';
 import 'package:taqm_mobile/data/remote/weather_service.dart';
 import 'package:taqm_mobile/data/services/background_removal_service.dart';
+import 'package:taqm_mobile/data/services/clothing_studio_service.dart';
+import 'package:taqm_mobile/data/services/google_auth_helper.dart';
 import 'package:taqm_mobile/data/services/sync_service.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -27,6 +27,7 @@ final apiClientProvider = Provider<TaqmApiClient>((ref) {
 
 final weatherServiceProvider = Provider<WeatherService>((ref) => WeatherService());
 final backgroundRemovalProvider = Provider<BackgroundRemovalService>((ref) => BackgroundRemovalService());
+final clothingStudioProvider = Provider<ClothingStudioService>((ref) => ClothingStudioService());
 
 final syncServiceProvider = Provider<SyncService>((ref) {
   return SyncService(
@@ -50,6 +51,10 @@ final wearLogsStreamProvider = StreamProvider<List<WearLogModel>>((ref) {
 
 final pendingMutationsCountProvider = StreamProvider<int>((ref) {
   return ref.watch(databaseProvider).watchPendingMutationCount();
+});
+
+final studioPhotosStreamProvider = StreamProvider<List<StudioPhotoModel>>((ref) {
+  return ref.watch(databaseProvider).watchStudioPhotos();
 });
 
 final adaptiveAccentProvider = Provider<Color?>((ref) {
@@ -258,31 +263,29 @@ class AuthNotifier extends Notifier<AuthSessionState> {
   }
 
   Future<bool> signInWithGoogle() async {
+    final isAr = ref.read(preferencesProvider).locale.languageCode == 'ar';
     state = state.copyWith(isBusy: true, error: null);
     try {
-      await GoogleSignIn.instance.initialize(
-        serverClientId: AppConfig.googleServerClientId.isNotEmpty
-            ? AppConfig.googleServerClientId
-            : null,
-      );
-      final account = await GoogleSignIn.instance.authenticate();
-      final idToken = account.authentication.idToken;
-      if (idToken == null || idToken.isEmpty) {
+      final outcome = await GoogleAuthHelper.authenticate(isArabic: isAr);
+      if (!outcome.isSuccess) {
         state = state.copyWith(
           isBusy: false,
-          error: 'Google ID token was not returned. Configure serverClientId.',
+          error: outcome.canceled ? null : outcome.errorMessage,
         );
         return false;
       }
       final lang = ref.read(preferencesProvider).locale.languageCode;
       final data = await ref.read(apiClientProvider).googleSignIn(
-            idToken: idToken,
+            idToken: outcome.idToken!,
             language: lang,
           );
       await _applyAuthPayload(data);
       return true;
     } catch (e) {
-      state = state.copyWith(isBusy: false, error: '$e');
+      state = state.copyWith(
+        isBusy: false,
+        error: GoogleAuthHelper.formatAuthError(e, isArabic: isAr),
+      );
       return false;
     }
   }
@@ -311,6 +314,7 @@ class AuthNotifier extends Notifier<AuthSessionState> {
   }
 
   Future<void> logout() async {
+    await GoogleAuthHelper.signOutSafely();
     await ref.read(tokenStorageProvider).clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_offlineKey, false);

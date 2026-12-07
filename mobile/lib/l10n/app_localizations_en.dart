@@ -547,4 +547,112 @@ class AppLocalizationsEn extends AppLocalizations {
   String coordinationScoreLabel(int score) {
     return 'Coordination $score/10';
   }
+
+  @override
+  String get clothingStudioTitle => 'Clothing Photo Studio';
+
+  @override
+  String get clothingStudioSubtitle =>
+      'On-device cutout, lighting balance, crisp fabric details & transparent PNG export.';
+
+  @override
+  String get studioFreeOnDeviceBadge => '100% Free On-Device';
+
+  @override
+  String get studioItemTypeLabel => 'Item Type';
+
+  @override
+  String get studioTypeTshirt => 'T-shirt';
+
+  @override
+  String get studioTypeShirt => 'Shirt';
+
+  @override
+  String get studioTypeHoodie => 'Hoodie';
+
+  @override
+  String get studioTypeJacket => 'Jacket';
+
+  @override
+  String get studioTypePants => 'Pants';
+
+  @override
+  String get studioTypeJeans => 'Jeans';
+
+  @override
+  String get studioTypeShoes => 'Shoes';
+
+  @override
+  String get studioTypeBag => 'Bag';
+
+  @override
+  String get studioTypeAccessory => 'Accessory';
+
+  @override
+  String get studioStageLoading => 'Preparing original photo safely...';
+
+  @override
+  String get studioStageIsolating => 'Isolating clothing item on-device...';
+
+  @override
+  String get studioStageEnhancing =>
+      'Balancing lighting, color & fabric texture...';
+
+  @override
+  String get studioStageSaving => 'Centering & exporting lossless PNG...';
+
+  @override
+  String get studioCancel => 'Cancel';
+
+  @override
+  String get studioRetry => 'Retry';
+
+  @override
+  String get studioBeforeLabel => 'Original';
+
+  @override
+  String get studioAfterLabel => 'Studio PNG';
+
+  @override
+  String get studioWhiteBg => 'Pure White';
+
+  @override
+  String get studioTransparentBg => 'Transparent';
+
+  @override
+  String get studioSavePng => 'Save Studio PNG';
+
+  @override
+  String get studioSavedSuccess => 'Saved high-quality PNG to Studio Gallery!';
+
+  @override
+  String get studioAddToCloset => 'Save to Wardrobe';
+
+  @override
+  String get studioAddedToCloset => 'Added studio piece to your wardrobe!';
+
+  @override
+  String get studioExportShare => 'Export / Share PNG';
+
+  @override
+  String get studioAiProEnhance => 'AI Studio Enhance (Optional)';
+
+  @override
+  String get studioAiProQuotaNote =>
+      'Cloud Gemini image editing requires billing on your API key. Free on-device studio cutout is kept ready to save.';
+
+  @override
+  String get studioGalleryTitle => 'Saved Studio Gallery';
+
+  @override
+  String get studioGalleryEmpty =>
+      'No saved studio cutouts yet. Capture or pick any clothing piece above.';
+
+  @override
+  String get studioDeleteConfirm =>
+      'Remove this photo from Studio Gallery? Your original photo will not be touched.';
+
+  @override
+  String get studioLimitationNote =>
+      'Tip: Photograph a single piece laid flat or held cleanly for crispest free on-device isolation.';
 }

@@ -103,12 +103,28 @@ class PendingMutations extends Table {
   DateTimeColumn get clientUpdatedAt => dateTime()();
 }
 
-@DriftDatabase(tables: [Garments, Outfits, OutfitItems, WearLogs, PendingMutations])
+class StudioPhotos extends Table {
+  TextColumn get id => text()();
+  TextColumn get itemType => text().withDefault(const Constant('T-shirt'))();
+  TextColumn get originalPath => text()();
+  TextColumn get studioPngPath => text()();
+  TextColumn get dominantColorHex => text().withDefault(const Constant('#8999AC'))();
+  TextColumn get dominantColorName => text().withDefault(const Constant('Neutral'))();
+  BoolColumn get backgroundRemoved => boolean().withDefault(const Constant(true))();
+  TextColumn get enhancementMethod => text().withDefault(const Constant('on_device_studio_enhance'))();
+  TextColumn get garmentId => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [Garments, Outfits, OutfitItems, WearLogs, PendingMutations, StudioPhotos])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -118,6 +134,9 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(garments, garments.originalImagePath);
             await m.addColumn(garments, garments.originalImageUrl);
             await m.addColumn(garments, garments.processedImageUrl);
+          }
+          if (from < 3) {
+            await m.createTable(studioPhotos);
           }
         },
       );
@@ -422,8 +441,53 @@ class AppDatabase extends _$AppDatabase {
       await delete(outfitItems).go();
       await delete(outfits).go();
       await delete(garments).go();
+      await delete(studioPhotos).go();
     });
   }
+
+  Stream<List<StudioPhotoModel>> watchStudioPhotos() {
+    final q = select(studioPhotos)..orderBy([(s) => OrderingTerm.desc(s.createdAt)]);
+    return q.watch().map((rows) => rows.map(_mapStudioPhoto).toList());
+  }
+
+  Future<List<StudioPhotoModel>> getAllStudioPhotos() async {
+    final rows = await (select(studioPhotos)..orderBy([(s) => OrderingTerm.desc(s.createdAt)])).get();
+    return rows.map(_mapStudioPhoto).toList();
+  }
+
+  Future<void> upsertStudioPhoto(StudioPhotoModel model) async {
+    await into(studioPhotos).insertOnConflictUpdate(
+      StudioPhotosCompanion(
+        id: Value(model.id),
+        itemType: Value(model.itemType),
+        originalPath: Value(model.originalPath),
+        studioPngPath: Value(model.studioPngPath),
+        dominantColorHex: Value(model.dominantColorHex),
+        dominantColorName: Value(model.dominantColorName),
+        backgroundRemoved: Value(model.backgroundRemoved),
+        enhancementMethod: Value(model.enhancementMethod),
+        garmentId: Value(model.garmentId),
+        createdAt: Value(model.createdAt),
+      ),
+    );
+  }
+
+  Future<void> deleteStudioPhoto(String id) async {
+    await (delete(studioPhotos)..where((s) => s.id.equals(id))).go();
+  }
+
+  StudioPhotoModel _mapStudioPhoto(StudioPhoto r) => StudioPhotoModel(
+        id: r.id,
+        itemType: r.itemType,
+        originalPath: r.originalPath,
+        studioPngPath: r.studioPngPath,
+        dominantColorHex: r.dominantColorHex,
+        dominantColorName: r.dominantColorName,
+        backgroundRemoved: r.backgroundRemoved,
+        enhancementMethod: r.enhancementMethod,
+        garmentId: r.garmentId,
+        createdAt: r.createdAt,
+      );
 
   GarmentModel _mapGarment(Garment r) => GarmentModel(
         id: r.id,

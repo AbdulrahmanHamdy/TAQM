@@ -74,3 +74,12 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn(
+        "TAQM: mobile/android/app/google-services.json is missing; " +
+            "Firebase Google Sign-In will stay disabled until added from Firebase Console."
+    )
+}

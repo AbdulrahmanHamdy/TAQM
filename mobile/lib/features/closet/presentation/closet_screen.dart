@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:taqm_mobile/core/theme/taqm_theme.dart';
 import 'package:taqm_mobile/core/widgets/garment_image.dart';
@@ -70,6 +71,11 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
                 },
               ),
             ),
+          IconButton(
+            tooltip: l10n.clothingStudioTitle,
+            onPressed: () => context.push('/studio'),
+            icon: const Icon(Icons.auto_fix_high_outlined),
+          ),
           IconButton(
             tooltip: l10n.batchUploadTab,
             onPressed: _openBatchUpload,

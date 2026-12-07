@@ -1114,6 +1114,210 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'التناسق {score}/10'**
   String coordinationScoreLabel(int score);
+
+  /// No description provided for @clothingStudioTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'استوديو تصوير الملابس'**
+  String get clothingStudioTitle;
+
+  /// No description provided for @clothingStudioSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'عزل الخلفية مجاناً على جهازك مع تحسين الإضاءة والحدة وحفظ PNG شفاف.'**
+  String get clothingStudioSubtitle;
+
+  /// No description provided for @studioFreeOnDeviceBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'مجاني 100% على جهازك'**
+  String get studioFreeOnDeviceBadge;
+
+  /// No description provided for @studioItemTypeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'نوع القطعة'**
+  String get studioItemTypeLabel;
+
+  /// No description provided for @studioTypeTshirt.
+  ///
+  /// In ar, this message translates to:
+  /// **'تيشيرت'**
+  String get studioTypeTshirt;
+
+  /// No description provided for @studioTypeShirt.
+  ///
+  /// In ar, this message translates to:
+  /// **'قميص'**
+  String get studioTypeShirt;
+
+  /// No description provided for @studioTypeHoodie.
+  ///
+  /// In ar, this message translates to:
+  /// **'هودي'**
+  String get studioTypeHoodie;
+
+  /// No description provided for @studioTypeJacket.
+  ///
+  /// In ar, this message translates to:
+  /// **'جاكيت'**
+  String get studioTypeJacket;
+
+  /// No description provided for @studioTypePants.
+  ///
+  /// In ar, this message translates to:
+  /// **'بنطلون'**
+  String get studioTypePants;
+
+  /// No description provided for @studioTypeJeans.
+  ///
+  /// In ar, this message translates to:
+  /// **'جينز'**
+  String get studioTypeJeans;
+
+  /// No description provided for @studioTypeShoes.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذاء'**
+  String get studioTypeShoes;
+
+  /// No description provided for @studioTypeBag.
+  ///
+  /// In ar, this message translates to:
+  /// **'شنطة'**
+  String get studioTypeBag;
+
+  /// No description provided for @studioTypeAccessory.
+  ///
+  /// In ar, this message translates to:
+  /// **'إكسسوار'**
+  String get studioTypeAccessory;
+
+  /// No description provided for @studioStageLoading.
+  ///
+  /// In ar, this message translates to:
+  /// **'بنجهز الصورة الأصلية بأمان...'**
+  String get studioStageLoading;
+
+  /// No description provided for @studioStageIsolating.
+  ///
+  /// In ar, this message translates to:
+  /// **'بنعزل قطعة الملابس على الجهاز...'**
+  String get studioStageIsolating;
+
+  /// No description provided for @studioStageEnhancing.
+  ///
+  /// In ar, this message translates to:
+  /// **'بنضبط الإضاءة والحدة وتفاصيل القماش...'**
+  String get studioStageEnhancing;
+
+  /// No description provided for @studioStageSaving.
+  ///
+  /// In ar, this message translates to:
+  /// **'بنوسّط القطعة ونصدر صورة PNG شفافة...'**
+  String get studioStageSaving;
+
+  /// No description provided for @studioCancel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء'**
+  String get studioCancel;
+
+  /// No description provided for @studioRetry.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة'**
+  String get studioRetry;
+
+  /// No description provided for @studioBeforeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأصلية'**
+  String get studioBeforeLabel;
+
+  /// No description provided for @studioAfterLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'صورة الاستوديو'**
+  String get studioAfterLabel;
+
+  /// No description provided for @studioWhiteBg.
+  ///
+  /// In ar, this message translates to:
+  /// **'خلفية بيضاء'**
+  String get studioWhiteBg;
+
+  /// No description provided for @studioTransparentBg.
+  ///
+  /// In ar, this message translates to:
+  /// **'خلفية شفافة'**
+  String get studioTransparentBg;
+
+  /// No description provided for @studioSavePng.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ PNG في الاستوديو'**
+  String get studioSavePng;
+
+  /// No description provided for @studioSavedSuccess.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حفظ صورة PNG عالية الجودة في معرض الاستوديو!'**
+  String get studioSavedSuccess;
+
+  /// No description provided for @studioAddToCloset.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة إلى الدولاب'**
+  String get studioAddToCloset;
+
+  /// No description provided for @studioAddedToCloset.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت إضافة القطعة إلى دولابك!'**
+  String get studioAddedToCloset;
+
+  /// No description provided for @studioExportShare.
+  ///
+  /// In ar, this message translates to:
+  /// **'مشاركة / تصدير PNG'**
+  String get studioExportShare;
+
+  /// No description provided for @studioAiProEnhance.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحسين الذكاء السحابي (اختياري)'**
+  String get studioAiProEnhance;
+
+  /// No description provided for @studioAiProQuotaNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'توليد الصور بالذكاء الاصطناعي عبر Gemini يتطلب تفعيل الفوترة. نسختك المجانية عالية الجودة جاهزة للحفظ.'**
+  String get studioAiProQuotaNote;
+
+  /// No description provided for @studioGalleryTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'معرض الاستوديو المحفوظ'**
+  String get studioGalleryTitle;
+
+  /// No description provided for @studioGalleryEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد صور محفوظة بعد. التقط أو اختر أي قطعة ملابس بالاعلى.'**
+  String get studioGalleryEmpty;
+
+  /// No description provided for @studioDeleteConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف هذه الصورة من معرض الاستوديو؟ صورتك الأصلية ستظل محفوظة ولن تتأثر.'**
+  String get studioDeleteConfirm;
+
+  /// No description provided for @studioLimitationNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'نصيحة: صوّر القطعة بمفردها على سطح أو بخلفية واضحة لأدق عزل مجاني على الجهاز.'**
+  String get studioLimitationNote;
 }
 
 class _AppLocalizationsDelegate

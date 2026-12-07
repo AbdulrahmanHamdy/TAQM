@@ -543,4 +543,112 @@ class AppLocalizationsAr extends AppLocalizations {
   String coordinationScoreLabel(int score) {
     return 'التناسق $score/10';
   }
+
+  @override
+  String get clothingStudioTitle => 'استوديو تصوير الملابس';
+
+  @override
+  String get clothingStudioSubtitle =>
+      'عزل الخلفية مجاناً على جهازك مع تحسين الإضاءة والحدة وحفظ PNG شفاف.';
+
+  @override
+  String get studioFreeOnDeviceBadge => 'مجاني 100% على جهازك';
+
+  @override
+  String get studioItemTypeLabel => 'نوع القطعة';
+
+  @override
+  String get studioTypeTshirt => 'تيشيرت';
+
+  @override
+  String get studioTypeShirt => 'قميص';
+
+  @override
+  String get studioTypeHoodie => 'هودي';
+
+  @override
+  String get studioTypeJacket => 'جاكيت';
+
+  @override
+  String get studioTypePants => 'بنطلون';
+
+  @override
+  String get studioTypeJeans => 'جينز';
+
+  @override
+  String get studioTypeShoes => 'حذاء';
+
+  @override
+  String get studioTypeBag => 'شنطة';
+
+  @override
+  String get studioTypeAccessory => 'إكسسوار';
+
+  @override
+  String get studioStageLoading => 'بنجهز الصورة الأصلية بأمان...';
+
+  @override
+  String get studioStageIsolating => 'بنعزل قطعة الملابس على الجهاز...';
+
+  @override
+  String get studioStageEnhancing => 'بنضبط الإضاءة والحدة وتفاصيل القماش...';
+
+  @override
+  String get studioStageSaving => 'بنوسّط القطعة ونصدر صورة PNG شفافة...';
+
+  @override
+  String get studioCancel => 'إلغاء';
+
+  @override
+  String get studioRetry => 'إعادة المحاولة';
+
+  @override
+  String get studioBeforeLabel => 'الأصلية';
+
+  @override
+  String get studioAfterLabel => 'صورة الاستوديو';
+
+  @override
+  String get studioWhiteBg => 'خلفية بيضاء';
+
+  @override
+  String get studioTransparentBg => 'خلفية شفافة';
+
+  @override
+  String get studioSavePng => 'حفظ PNG في الاستوديو';
+
+  @override
+  String get studioSavedSuccess =>
+      'تم حفظ صورة PNG عالية الجودة في معرض الاستوديو!';
+
+  @override
+  String get studioAddToCloset => 'إضافة إلى الدولاب';
+
+  @override
+  String get studioAddedToCloset => 'تمت إضافة القطعة إلى دولابك!';
+
+  @override
+  String get studioExportShare => 'مشاركة / تصدير PNG';
+
+  @override
+  String get studioAiProEnhance => 'تحسين الذكاء السحابي (اختياري)';
+
+  @override
+  String get studioAiProQuotaNote =>
+      'توليد الصور بالذكاء الاصطناعي عبر Gemini يتطلب تفعيل الفوترة. نسختك المجانية عالية الجودة جاهزة للحفظ.';
+
+  @override
+  String get studioGalleryTitle => 'معرض الاستوديو المحفوظ';
+
+  @override
+  String get studioGalleryEmpty =>
+      'لا توجد صور محفوظة بعد. التقط أو اختر أي قطعة ملابس بالاعلى.';
+
+  @override
+  String get studioDeleteConfirm =>
+      'حذف هذه الصورة من معرض الاستوديو؟ صورتك الأصلية ستظل محفوظة ولن تتأثر.';
+
+  @override
+  String get studioLimitationNote =>
+      'نصيحة: صوّر القطعة بمفردها على سطح أو بخلفية واضحة لأدق عزل مجاني على الجهاز.';
 }

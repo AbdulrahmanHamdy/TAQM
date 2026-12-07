@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:taqm_mobile/core/router/app_router.dart';
@@ -5,8 +6,19 @@ import 'package:taqm_mobile/core/theme/taqm_theme.dart';
 import 'package:taqm_mobile/l10n/app_localizations.dart';
 import 'package:taqm_mobile/providers/app_providers.dart';
 
-void main() {
+Future<void> _initFirebaseIfConfigured() async {
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp();
+    }
+  } catch (_) {
+    // Firebase stays safely disabled until google-services.json / GoogleService-Info.plist is added.
+  }
+}
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _initFirebaseIfConfigured();
   runApp(const ProviderScope(child: TaqmApp()));
 }
 

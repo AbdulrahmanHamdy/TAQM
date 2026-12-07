@@ -8,6 +8,7 @@ import 'package:taqm_mobile/features/fit_check/presentation/fit_check_screen.dar
 import 'package:taqm_mobile/features/home/presentation/home_screen.dart';
 import 'package:taqm_mobile/features/planner/presentation/week_planner_screen.dart';
 import 'package:taqm_mobile/features/profile/presentation/atelier_profile_screen.dart';
+import 'package:taqm_mobile/features/studio/presentation/clothing_studio_screen.dart';
 import 'package:taqm_mobile/features/stylist/presentation/stylist_screen.dart';
 import 'package:taqm_mobile/l10n/app_localizations.dart';
 import 'package:taqm_mobile/providers/app_providers.dart';
@@ -36,6 +37,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile',
         builder: (_, _) => const AtelierProfileScreen(),
+      ),
+      GoRoute(
+        path: '/studio',
+        builder: (_, _) => const ClothingStudioScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
