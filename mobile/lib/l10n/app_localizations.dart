@@ -1438,6 +1438,30 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'جيبة'**
   String get studioTypeSkirt;
+
+  /// No description provided for @outfitFilterLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'فلتر إظهار الطقم'**
+  String get outfitFilterLabel;
+
+  /// No description provided for @outfitSavedToggle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأطقم المحفوظة ({count})'**
+  String outfitSavedToggle(int count);
+
+  /// No description provided for @outfitLikeSave.
+  ///
+  /// In ar, this message translates to:
+  /// **'عجبني • احفظه'**
+  String get outfitLikeSave;
+
+  /// No description provided for @outfitSharePng.
+  ///
+  /// In ar, this message translates to:
+  /// **'مشاركة صورة الطقم'**
+  String get outfitSharePng;
 }
 
 class _AppLocalizationsDelegate

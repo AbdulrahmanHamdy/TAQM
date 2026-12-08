@@ -507,6 +507,29 @@ void main() {
       await tester.pump();
       expect(find.textContaining('تيشيرت أو قميص'), findsOneWidget);
     });
+
+    testWidgets('FlatLayOutfitView applies Flutter ColorFiltered studio filters without paid images', (tester) async {
+      final top = sampleGarment('f1', GarmentCategory.tops, 'Polo');
+      final bottom = sampleGarment('f2', GarmentCategory.bottoms, 'Trousers');
+      final shoes = sampleGarment('f3', GarmentCategory.shoes, 'White Sneakers');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TaqmTheme.light(),
+          home: Scaffold(
+            body: FlatLayOutfitView(
+              items: FlatLayLayoutCalculator.arrange([top, bottom, shoes]),
+              height: 400,
+              visualFilter: OutfitVisualFilter.warmEditorial,
+              backdrop: OutfitStudioBackdrop.studioWall,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      expect(find.byType(ColorFiltered), findsWidgets);
+    });
   });
 }
 

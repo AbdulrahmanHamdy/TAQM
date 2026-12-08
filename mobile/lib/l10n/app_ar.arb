@@ -254,5 +254,14 @@
   "studioBackdropStone": "رمادي دافئ",
   "studioShadowLabel": "ظل ناعم",
   "studioTypeDress": "فستان",
-  "studioTypeSkirt": "جيبة"
+  "studioTypeSkirt": "جيبة",
+  "outfitFilterLabel": "فلتر إظهار الطقم",
+  "outfitSavedToggle": "الأطقم المحفوظة ({count})",
+  "@outfitSavedToggle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "outfitLikeSave": "عجبني • احفظه",
+  "outfitSharePng": "مشاركة صورة الطقم"
 }

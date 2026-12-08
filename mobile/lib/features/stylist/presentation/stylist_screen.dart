@@ -1,5 +1,11 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:taqm_mobile/core/theme/taqm_theme.dart';
 import 'package:taqm_mobile/core/widgets/flat_lay_outfit_view.dart';
 import 'package:taqm_mobile/core/widgets/garment_image.dart';
@@ -21,11 +27,16 @@ class StylistScreen extends ConsumerStatefulWidget {
 class _StylistScreenState extends ConsumerState<StylistScreen> {
   final _occasionCtrl = TextEditingController();
   final _prefsCtrl = TextEditingController();
+  final _lookboardKey = GlobalKey();
   bool _loading = false;
   bool _savedCurrent = false;
+  bool _isSharing = false;
+  bool _showSavedList = false;
   int _pairingSeed = 0;
   String? _error;
-  List<OutfitModel> _suggestions = [];
+  OutfitModel? _currentOutfit;
+  OutfitVisualFilter _visualFilter = OutfitVisualFilter.studioCrisp;
+  OutfitStudioBackdrop _backdrop = OutfitStudioBackdrop.studioWall;
 
   @override
   void dispose() {
@@ -69,7 +80,7 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
       final online = await ref.read(syncServiceProvider).isOnline();
       final byId = {for (final g in closet) g.id: g};
 
-      List<OutfitModel> built = [];
+      OutfitModel? built;
       if (auth.isAuthenticated && online) {
         await ref.read(syncServiceProvider).syncNow().catchError((_) => 0);
         final rawOutfits = await ref.read(apiClientProvider).generateOutfits(
@@ -84,22 +95,23 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
         for (final raw in rawOutfits.take(1)) {
           final pieces = raw.itemIds.map((id) => byId[id]).whereType<GarmentModel>().toList();
           if (pieces.isEmpty) continue;
-          built.add(_buildFlatLayOutfit(
+          built = _buildFlatLayOutfit(
             name: raw.name,
             occasion: occasion,
             reason: raw.reason,
             weather: weatherText,
             pieces: pieces,
             isAi: true,
-          ));
+          );
+          break;
         }
       } else {
-        built = _buildOfflinePairings(closet, occasion, weatherText, isAr);
+        built = _buildOfflinePairing(closet, occasion, weatherText, isAr);
       }
 
       if (mounted) {
         setState(() {
-          _suggestions = built;
+          _currentOutfit = built;
           _loading = false;
         });
       }
@@ -113,7 +125,7 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
     }
   }
 
-  List<OutfitModel> _buildOfflinePairings(
+  OutfitModel _buildOfflinePairing(
     List<GarmentModel> closet,
     String occasion,
     String? weather,
@@ -124,43 +136,33 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
     final onePieces = closet.where((g) => g.category == GarmentCategory.onePiece).toList();
     final shoes = closet.where((g) => g.category == GarmentCategory.shoes).toList();
     final outer = closet.where((g) => g.category == GarmentCategory.outerwear).toList();
+    final acc = closet.where((g) => g.category == GarmentCategory.accessories).toList();
 
     final seed = _pairingSeed++;
     final pieces = <GarmentModel>[];
     if (tops.isNotEmpty && bottoms.isNotEmpty) {
       pieces.add(tops[seed % tops.length]);
-      pieces.add(bottoms[(seed ~/ mathMax1(tops.length)) % bottoms.length]);
+      pieces.add(bottoms[(seed ~/ _safeDiv(tops.length)) % bottoms.length]);
     } else if (onePieces.isNotEmpty) {
       pieces.add(onePieces[seed % onePieces.length]);
     }
     if (shoes.isNotEmpty) pieces.add(shoes[seed % shoes.length]);
     if (outer.isNotEmpty && seed.isOdd) pieces.add(outer[seed % outer.length]);
+    if (acc.isNotEmpty) pieces.add(acc[seed % acc.length]);
 
-    return [
-      _buildFlatLayOutfit(
-        name: isAr ? 'طقم منسق لك' : 'Tailored Look',
-        occasion: occasion,
-        reason: isAr
-            ? 'تنسيق متكامل من قطع دولابك — سجّل دخولك لاستخدام تنسيق Gemini بالذكاء الاصطناعي.'
-            : 'Curated pairing from your closet — sign in for Gemini AI styling.',
-        weather: weather,
-        pieces: pieces,
-        isAi: false,
-      ),
-    ];
-  }
-
-  int mathMax1(int v) => v < 1 ? 1 : v;
-
-  Future<void> _saveSuggestion(OutfitModel outfit) async {
-    final l10n = AppLocalizations.of(context);
-    await ref.read(databaseProvider).saveOutfit(outfit, queueSync: true);
-    if (!mounted) return;
-    setState(() => _savedCurrent = true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.outfitSaved)),
+    return _buildFlatLayOutfit(
+      name: isAr ? 'طقم منسق لك' : 'Tailored Look',
+      occasion: occasion,
+      reason: isAr
+          ? 'تنسيق متكامل من قطع دولابك — سجّل دخولك لاستخدام تنسيق Gemini بالذكاء الاصطناعي.'
+          : 'Curated pairing from your closet — sign in for Gemini AI styling.',
+      weather: weather,
+      pieces: pieces,
+      isAi: false,
     );
   }
+
+  int _safeDiv(int v) => v < 1 ? 1 : v;
 
   OutfitModel _buildFlatLayOutfit({
     required String name,
@@ -183,6 +185,53 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
       updatedAt: now,
     );
   }
+
+  Future<void> _saveSuggestion(OutfitModel outfit) async {
+    final l10n = AppLocalizations.of(context);
+    await ref.read(databaseProvider).saveOutfit(outfit, queueSync: true);
+    if (!mounted) return;
+    setState(() => _savedCurrent = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.outfitSaved)),
+    );
+  }
+
+  Future<void> _shareLookboard(OutfitModel outfit) async {
+    if (_isSharing) return;
+    setState(() => _isSharing = true);
+    try {
+      final boundary = _lookboardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 2.5);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+
+      final tempDir = await getTemporaryDirectory();
+      final outPath = p.join(tempDir.path, 'taqm_outfit_${DateTime.now().millisecondsSinceEpoch}.png');
+      await File(outPath).writeAsBytes(byteData.buffer.asUint8List(), flush: true);
+
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(outPath, mimeType: 'image/png')],
+          text: outfit.name,
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      if (mounted) setState(() => _isSharing = false);
+    }
+  }
+
+  List<(OutfitVisualFilter, String)> _filterOptions(AppLocalizations l10n) => [
+        (OutfitVisualFilter.studioCrisp, l10n.studioFilterStudioCrisp),
+        (OutfitVisualFilter.warmEditorial, l10n.studioFilterWarm),
+        (OutfitVisualFilter.coolClean, l10n.studioFilterCool),
+        (OutfitVisualFilter.highContrast, l10n.studioFilterVibrant),
+        (OutfitVisualFilter.natural, l10n.studioFilterNatural),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -262,59 +311,96 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
               ],
             ),
           ),
-          if (_suggestions.isNotEmpty) ...[
+
+          if (_currentOutfit != null) ...[
             const StitchDivider(height: 28),
-            for (final outfit in _suggestions) ...[
-              _FlatLayOutfitCard(
-                outfit: outfit,
-                actionLabel: l10n.openCanvas,
-                saveLabel: _savedCurrent ? l10n.outfitSaved : l10n.saveOutfit,
-                tryAnotherLabel: l10n.tryAnotherOutfit,
-                isSaved: _savedCurrent,
-                onSave: _savedCurrent ? null : () => _saveSuggestion(outfit),
-                onTryAnother: _loading ? null : _generate,
-                onOpenCanvas: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => OutfitCanvasScreen(initialOutfit: outfit),
-                    ),
-                  );
-                },
-                onInspectPiece: (garmentId) {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => GarmentDetailScreen(garmentId: garmentId),
-                    ),
-                  );
-                },
+            _SingleOutfitShowcaseCard(
+              lookboardKey: _lookboardKey,
+              outfit: _currentOutfit!,
+              visualFilter: _visualFilter,
+              backdrop: _backdrop,
+              filterOptions: _filterOptions(l10n),
+              filterLabel: l10n.outfitFilterLabel,
+              backdropLabels: (
+                isAr ? 'استوديو' : 'Studio',
+                l10n.studioBackdropCream,
+                l10n.studioWhiteBg,
               ),
-              const SizedBox(height: 14),
-            ],
+              saveLabel: _savedCurrent ? l10n.outfitSaved : l10n.outfitLikeSave,
+              tryAnotherLabel: l10n.tryAnotherOutfit,
+              canvasLabel: l10n.openCanvas,
+              shareLabel: l10n.outfitSharePng,
+              isSaved: _savedCurrent,
+              isSharing: _isSharing,
+              onFilterChanged: (f) => setState(() => _visualFilter = f),
+              onBackdropChanged: (b) => setState(() => _backdrop = b),
+              onSave: _savedCurrent ? null : () => _saveSuggestion(_currentOutfit!),
+              onTryAnother: _loading ? null : _generate,
+              onShare: () => _shareLookboard(_currentOutfit!),
+              onOpenCanvas: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => OutfitCanvasScreen(initialOutfit: _currentOutfit!),
+                  ),
+                );
+              },
+              onInspectPiece: (garmentId) {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => GarmentDetailScreen(garmentId: garmentId),
+                  ),
+                );
+              },
+            ),
           ],
+
           if (savedOutfits.isNotEmpty) ...[
-            const StitchDivider(height: 28),
-            Text(l10n.totalOutfits, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 10),
-            for (final saved in savedOutfits) ...[
-              _FlatLayOutfitCard(
-                outfit: saved,
-                actionLabel: l10n.openCanvas,
-                onOpenCanvas: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => OutfitCanvasScreen(initialOutfit: saved),
-                    ),
-                  );
-                },
-                onInspectPiece: (garmentId) {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => GarmentDetailScreen(garmentId: garmentId),
-                    ),
-                  );
-                },
-              ),
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _showSavedList = !_showSavedList),
+              icon: Icon(_showSavedList ? Icons.expand_less_rounded : Icons.collections_bookmark_outlined),
+              label: Text(l10n.outfitSavedToggle(savedOutfits.length)),
+            ),
+            if (_showSavedList) ...[
               const SizedBox(height: 12),
+              for (final saved in savedOutfits) ...[
+                PaperPatternCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(saved.name, style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(height: 10),
+                      FlatLayOutfitView(
+                        items: saved.items,
+                        height: 310,
+                        visualFilter: _visualFilter,
+                        backdrop: _backdrop,
+                        onSelectItem: (item) {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => GarmentDetailScreen(garmentId: item.garmentId),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => OutfitCanvasScreen(initialOutfit: saved),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.tune_rounded),
+                        label: Text(l10n.openCanvas),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
             ],
           ],
         ],
@@ -323,25 +409,47 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
   }
 }
 
-class _FlatLayOutfitCard extends StatelessWidget {
+class _SingleOutfitShowcaseCard extends StatelessWidget {
+  final GlobalKey lookboardKey;
   final OutfitModel outfit;
-  final String actionLabel;
-  final String? saveLabel;
-  final String? tryAnotherLabel;
+  final OutfitVisualFilter visualFilter;
+  final OutfitStudioBackdrop backdrop;
+  final List<(OutfitVisualFilter, String)> filterOptions;
+  final String filterLabel;
+  final (String studio, String cream, String white) backdropLabels;
+  final String saveLabel;
+  final String tryAnotherLabel;
+  final String canvasLabel;
+  final String shareLabel;
   final bool isSaved;
+  final bool isSharing;
+  final ValueChanged<OutfitVisualFilter> onFilterChanged;
+  final ValueChanged<OutfitStudioBackdrop> onBackdropChanged;
   final VoidCallback? onSave;
   final VoidCallback? onTryAnother;
+  final VoidCallback onShare;
   final VoidCallback onOpenCanvas;
   final ValueChanged<String> onInspectPiece;
 
-  const _FlatLayOutfitCard({
+  const _SingleOutfitShowcaseCard({
+    required this.lookboardKey,
     required this.outfit,
-    required this.actionLabel,
-    this.saveLabel,
-    this.tryAnotherLabel,
-    this.isSaved = false,
-    this.onSave,
-    this.onTryAnother,
+    required this.visualFilter,
+    required this.backdrop,
+    required this.filterOptions,
+    required this.filterLabel,
+    required this.backdropLabels,
+    required this.saveLabel,
+    required this.tryAnotherLabel,
+    required this.canvasLabel,
+    required this.shareLabel,
+    required this.isSaved,
+    required this.isSharing,
+    required this.onFilterChanged,
+    required this.onBackdropChanged,
+    required this.onSave,
+    required this.onTryAnother,
+    required this.onShare,
     required this.onOpenCanvas,
     required this.onInspectPiece,
   });
@@ -350,13 +458,10 @@ class _FlatLayOutfitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final garments = outfit.items.map((i) => i.garment).whereType<GarmentModel>().toList();
-    final arranged = outfit.items.isNotEmpty &&
-            outfit.items.every((i) => i.positionX >= 0 && i.positionY >= 0)
-        ? outfit.items
-        : FlatLayLayoutCalculator.arrange(garments);
+    final arranged = FlatLayLayoutCalculator.arrange(garments);
 
     return PaperPatternCard(
-      showStitchBorder: saveLabel != null,
+      showStitchBorder: true,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -367,7 +472,7 @@ class _FlatLayOutfitCard extends StatelessWidget {
                 child: Text(outfit.name, style: Theme.of(context).textTheme.titleMedium),
               ),
               if (outfit.isAiGenerated)
-                Icon(Icons.auto_awesome_outlined, size: 18, color: TaqmColors.softBlueAccent),
+                const Icon(Icons.auto_awesome_outlined, size: 18, color: TaqmColors.softBlueAccent),
             ],
           ),
           if (outfit.reason != null && outfit.reason!.isNotEmpty) ...[
@@ -378,11 +483,54 @@ class _FlatLayOutfitCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 12),
-          FlatLayOutfitView(
-            items: arranged,
-            height: 335,
-            interactive: false,
-            onSelectItem: (item) => onInspectPiece(item.garmentId),
+          RepaintBoundary(
+            key: lookboardKey,
+            child: FlatLayOutfitView(
+              items: arranged,
+              height: 400,
+              interactive: false,
+              visualFilter: visualFilter,
+              backdrop: backdrop,
+              onSelectItem: (item) => onInspectPiece(item.garmentId),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(filterLabel, style: Theme.of(context).textTheme.labelMedium),
+              ),
+              SegmentedButton<OutfitStudioBackdrop>(
+                showSelectedIcon: false,
+                style: ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                  textStyle: WidgetStatePropertyAll(Theme.of(context).textTheme.labelSmall),
+                ),
+                segments: [
+                  ButtonSegment(value: OutfitStudioBackdrop.studioWall, label: Text(backdropLabels.$1)),
+                  ButtonSegment(value: OutfitStudioBackdrop.warmCream, label: Text(backdropLabels.$2)),
+                  ButtonSegment(value: OutfitStudioBackdrop.pureWhite, label: Text(backdropLabels.$3)),
+                ],
+                selected: {backdrop},
+                onSelectionChanged: (s) => onBackdropChanged(s.first),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: filterOptions.map((opt) {
+                return Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: ChoiceChip(
+                    label: Text(opt.$2),
+                    selected: visualFilter == opt.$1,
+                    onSelected: (_) => onFilterChanged(opt.$1),
+                  ),
+                );
+              }).toList(),
+            ),
           ),
           if (garments.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -429,33 +577,53 @@ class _FlatLayOutfitCard extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          if (saveLabel != null && tryAnotherLabel != null) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: onSave,
-                    icon: Icon(isSaved ? Icons.check_circle_outline : Icons.bookmark_add_outlined, size: 18),
-                    label: Text(saveLabel!),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: onSave,
+                  icon: Icon(
+                    isSaved ? Icons.check_circle_outline : Icons.thumb_up_alt_outlined,
+                    size: 18,
                   ),
+                  label: Text(saveLabel),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: onTryAnother,
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: Text(tryAnotherLabel!),
-                  ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onTryAnother,
+                  icon: const Icon(Icons.thumb_down_alt_outlined, size: 18),
+                  label: Text(tryAnotherLabel),
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-          ],
-          OutlinedButton.icon(
-            onPressed: onOpenCanvas,
-            icon: const Icon(Icons.tune_rounded),
-            label: Text(actionLabel),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: isSharing ? null : onShare,
+                  icon: isSharing
+                      ? const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.share_outlined, size: 18),
+                  label: Text(shareLabel),
+                ),
+              ),
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: onOpenCanvas,
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: Text(canvasLabel),
+                ),
+              ),
+            ],
           ),
         ],
       ),

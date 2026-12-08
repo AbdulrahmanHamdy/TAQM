@@ -713,4 +713,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get studioTypeSkirt => 'جيبة';
+
+  @override
+  String get outfitFilterLabel => 'فلتر إظهار الطقم';
+
+  @override
+  String outfitSavedToggle(int count) {
+    return 'الأطقم المحفوظة ($count)';
+  }
+
+  @override
+  String get outfitLikeSave => 'عجبني • احفظه';
+
+  @override
+  String get outfitSharePng => 'مشاركة صورة الطقم';
 }

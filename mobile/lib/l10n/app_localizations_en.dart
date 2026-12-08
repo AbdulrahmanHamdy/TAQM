@@ -717,4 +717,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get studioTypeSkirt => 'Skirt';
+
+  @override
+  String get outfitFilterLabel => 'Outfit Studio Filter';
+
+  @override
+  String outfitSavedToggle(int count) {
+    return 'Saved Looks ($count)';
+  }
+
+  @override
+  String get outfitLikeSave => 'Save Look';
+
+  @override
+  String get outfitSharePng => 'Share Look';
 }

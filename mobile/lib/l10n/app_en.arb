@@ -254,5 +254,14 @@
   "studioBackdropStone": "Stone",
   "studioShadowLabel": "Soft Shadow",
   "studioTypeDress": "Dress",
-  "studioTypeSkirt": "Skirt"
+  "studioTypeSkirt": "Skirt",
+  "outfitFilterLabel": "Outfit Studio Filter",
+  "outfitSavedToggle": "Saved Looks ({count})",
+  "@outfitSavedToggle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "outfitLikeSave": "Save Look",
+  "outfitSharePng": "Share Look"
 }
