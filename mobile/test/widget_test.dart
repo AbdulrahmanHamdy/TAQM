@@ -16,6 +16,7 @@ import 'package:taqm_mobile/data/remote/api_client.dart';
 import 'package:taqm_mobile/data/services/background_removal_service.dart';
 import 'package:taqm_mobile/data/services/clothing_studio_service.dart';
 import 'package:taqm_mobile/data/services/google_auth_helper.dart';
+import 'package:taqm_mobile/data/services/sync_service.dart';
 import 'package:taqm_mobile/features/closet/presentation/closet_screen.dart';
 import 'package:taqm_mobile/features/fit_check/presentation/fit_check_screen.dart';
 import 'package:taqm_mobile/features/home/presentation/home_screen.dart';
@@ -530,7 +531,64 @@ void main() {
       await tester.pump();
       expect(find.byType(ColorFiltered), findsWidgets);
     });
+
+    testWidgets('StylistScreen automatically falls back to Smart Local Match when offline or AI fails', (tester) async {
+      final top = sampleGarment('t-local', GarmentCategory.tops, 'Cream Shirt');
+      final bottom = sampleGarment('b-local', GarmentCategory.bottoms, 'Navy Pants');
+      final shoes = sampleGarment('s-local', GarmentCategory.shoes, 'Brown Loafers');
+      final memDb = AppDatabase(NativeDatabase.memory());
+      addTearDown(memDb.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            garmentsStreamProvider.overrideWith((_) => Stream.value([top, bottom, shoes])),
+            outfitsStreamProvider.overrideWith((_) => Stream.value(const <OutfitModel>[])),
+            weatherForecastProvider.overrideWith((_) async => const []),
+            pendingMutationsCountProvider.overrideWith((_) => Stream.value(0)),
+            preferencesProvider.overrideWith(_TestMalePrefsNotifier.new),
+            authProvider.overrideWith(_TestGuestAuthNotifier.new),
+            syncServiceProvider.overrideWithValue(_OfflineSyncStub(memDb, top)),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            theme: TaqmTheme.light(),
+            home: const StylistScreen(),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.ensureVisible(find.text('صمّملي طقم'));
+      await tester.tap(find.text('صمّملي طقم'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.drag(find.byType(ListView).first, const Offset(0, -450));
+      await tester.pump();
+
+      expect(find.text('طقم منسق لك'), findsOneWidget);
+      expect(find.byType(FlatLayOutfitView), findsOneWidget);
+    });
   });
+}
+
+class _OfflineSyncStub extends SyncService {
+  _OfflineSyncStub(AppDatabase db, GarmentModel _)
+      : super(db: db, api: TaqmApiClient(tokens: TokenStorage()), tokens: TokenStorage());
+
+  @override
+  Future<bool> isOnline() async => false;
+}
+
+class _TestGuestAuthNotifier extends AuthNotifier {
+  @override
+  AuthSessionState build() => const AuthSessionState(
+        initialized: true,
+        isOfflineGuest: true,
+      );
 }
 
 class _TestMalePrefsNotifier extends AppPreferencesNotifier {

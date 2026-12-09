@@ -11,6 +11,7 @@ class SyncService {
   final TaqmApiClient api;
   final TokenStorage tokens;
   static const _lastSyncKey = 'taqm_last_synced_at_utc';
+  Future<int>? _inFlightSync;
 
   SyncService({
     required this.db,
@@ -19,11 +20,25 @@ class SyncService {
   });
 
   Future<bool> isOnline() async {
-    final results = await Connectivity().checkConnectivity();
-    return results.any((r) => r != ConnectivityResult.none);
+    try {
+      final results = await Connectivity().checkConnectivity().timeout(const Duration(seconds: 2));
+      return results.any((r) => r != ConnectivityResult.none);
+    } catch (_) {
+      return false;
+    }
   }
 
-  Future<int> syncNow() async {
+  Future<int> syncNow() {
+    final existing = _inFlightSync;
+    if (existing != null) return existing;
+    final run = _syncNowInternal().whenComplete(() {
+      _inFlightSync = null;
+    });
+    _inFlightSync = run;
+    return run;
+  }
+
+  Future<int> _syncNowInternal() async {
     final accessToken = await tokens.getAccessToken();
     if (accessToken == null || accessToken.isEmpty) return 0;
     if (!await isOnline()) return 0;

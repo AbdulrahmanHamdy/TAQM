@@ -67,7 +67,7 @@ jobs:
           TAQM_GOOGLE_SERVER_CLIENT_ID: ${{ secrets.TAQM_GOOGLE_SERVER_CLIENT_ID || '' }}
         run: |
           set -o pipefail
-          if ! flutter build apk --release \
+          if ! flutter build apk --release --split-per-abi \
             --dart-define=TAQM_API_BASE_URL="$TAQM_API_BASE_URL" \
             --dart-define=TAQM_GOOGLE_SERVER_CLIENT_ID="$TAQM_GOOGLE_SERVER_CLIENT_ID" \
             > /tmp/apk_build.log 2>&1; then
@@ -94,7 +94,8 @@ jobs:
         with:
           name: taqm-android-release
           path: |
-            mobile/build/app/outputs/flutter-apk/app-release.apk
+            mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
             mobile/build/app/outputs/bundle/release/app-release.aab
 
       - name: Upload Release Assets

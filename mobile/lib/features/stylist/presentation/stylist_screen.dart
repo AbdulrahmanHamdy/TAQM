@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,7 +49,9 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
 
   Future<void> _generate() async {
     final l10n = AppLocalizations.of(context);
-    final closet = ref.read(garmentsStreamProvider).value ?? const [];
+    final closet = ref.read(garmentsStreamProvider).value ??
+        await ref.read(garmentsStreamProvider.future).catchError((_) => const <GarmentModel>[]);
+    if (!mounted) return;
     final hasTopBottom = closet.any((g) => g.category == GarmentCategory.tops) &&
         closet.any((g) => g.category == GarmentCategory.bottoms);
     final hasOnePiece = closet.any((g) => g.category == GarmentCategory.onePiece);
@@ -78,36 +82,61 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
 
       final auth = ref.read(authProvider);
       final online = await ref.read(syncServiceProvider).isOnline();
+      final pendingCount = ref.read(pendingMutationsCountProvider).value ?? 0;
       final byId = {for (final g in closet) g.id: g};
 
       OutfitModel? built;
-      if (auth.isAuthenticated && online) {
-        await ref.read(syncServiceProvider).syncNow().catchError((_) => 0);
-        final rawOutfits = await ref.read(apiClientProvider).generateOutfits(
-              occasion: occasion,
-              weatherSummary: weatherText,
-              temperatureC: tempC,
-              preferences: _prefsCtrl.text.trim().isEmpty ? null : _prefsCtrl.text.trim(),
-              language: isAr ? 'ar' : 'en',
-              count: 1,
-            );
+      var aiFallbackUsed = false;
 
-        for (final raw in rawOutfits.take(1)) {
-          final pieces = raw.itemIds.map((id) => byId[id]).whereType<GarmentModel>().toList();
-          if (pieces.isEmpty) continue;
-          built = _buildFlatLayOutfit(
-            name: raw.name,
-            occasion: occasion,
-            reason: raw.reason,
-            weather: weatherText,
-            pieces: pieces,
-            isAi: true,
-          );
-          break;
+      if (auth.isAuthenticated && online) {
+        try {
+          if (pendingCount > 0) {
+            await ref
+                .read(syncServiceProvider)
+                .syncNow()
+                .timeout(const Duration(seconds: 3))
+                .catchError((_) => 0);
+          }
+
+          final rawOutfits = await ref
+              .read(apiClientProvider)
+              .generateOutfits(
+                occasion: occasion,
+                weatherSummary: weatherText,
+                temperatureC: tempC,
+                preferences: _prefsCtrl.text.trim().isEmpty ? null : _prefsCtrl.text.trim(),
+                language: isAr ? 'ar' : 'en',
+                count: 1,
+              )
+              .timeout(const Duration(seconds: 15));
+
+          for (final raw in rawOutfits.take(1)) {
+            final pieces = raw.itemIds.map((id) => byId[id]).whereType<GarmentModel>().toList();
+            if (pieces.isEmpty) continue;
+            built = _buildFlatLayOutfit(
+              name: raw.name,
+              occasion: occasion,
+              reason: raw.reason,
+              weather: weatherText,
+              pieces: pieces,
+              isAi: true,
+            );
+            break;
+          }
+        } catch (_) {
+          // Seamless fast local fallback when Gemini is slow, busy, or unavailable.
+          aiFallbackUsed = true;
         }
-      } else {
-        built = _buildOfflinePairing(closet, occasion, weatherText, isAr);
       }
+
+      built ??= _buildOfflinePairing(
+        closet,
+        occasion,
+        weatherText,
+        tempC,
+        isAr,
+        aiFallbackUsed: aiFallbackUsed || !auth.isAuthenticated || !online,
+      );
 
       if (mounted) {
         setState(() {
@@ -115,10 +144,12 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
           _loading = false;
         });
       }
-    } catch (e) {
+    } catch (_) {
+      final isAr = ref.read(preferencesProvider).locale.languageCode == 'ar';
+      final fallback = _buildOfflinePairing(closet, occasion, null, null, isAr, aiFallbackUsed: true);
       if (mounted) {
         setState(() {
-          _error = '$e';
+          _currentOutfit = fallback;
           _loading = false;
         });
       }
@@ -129,8 +160,10 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
     List<GarmentModel> closet,
     String occasion,
     String? weather,
-    bool isAr,
-  ) {
+    double? tempC,
+    bool isAr, {
+    bool aiFallbackUsed = true,
+  }) {
     final tops = closet.where((g) => g.category == GarmentCategory.tops).toList();
     final bottoms = closet.where((g) => g.category == GarmentCategory.bottoms).toList();
     final onePieces = closet.where((g) => g.category == GarmentCategory.onePiece).toList();
@@ -138,31 +171,108 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
     final outer = closet.where((g) => g.category == GarmentCategory.outerwear).toList();
     final acc = closet.where((g) => g.category == GarmentCategory.accessories).toList();
 
-    final seed = _pairingSeed++;
-    final pieces = <GarmentModel>[];
-    if (tops.isNotEmpty && bottoms.isNotEmpty) {
-      pieces.add(tops[seed % tops.length]);
-      pieces.add(bottoms[(seed ~/ _safeDiv(tops.length)) % bottoms.length]);
-    } else if (onePieces.isNotEmpty) {
-      pieces.add(onePieces[seed % onePieces.length]);
+    final targetFormality = _targetFormality(occasion);
+    final coldWeather = tempC != null && tempC < 20;
+    final hotWeather = tempC != null && tempC >= 27;
+
+    int scorePiece(GarmentModel g) {
+      var s = 0;
+      s += 4 - (g.formality - targetFormality).abs();
+      if (coldWeather && (g.seasons.contains('Winter') || g.seasons.contains('Autumn'))) s += 3;
+      if (hotWeather && (g.seasons.contains('Summer') || g.seasons.contains('Spring'))) s += 3;
+      if (g.seasons.contains('AllSeason')) s += 1;
+      return s;
     }
-    if (shoes.isNotEmpty) pieces.add(shoes[seed % shoes.length]);
-    if (outer.isNotEmpty && seed.isOdd) pieces.add(outer[seed % outer.length]);
-    if (acc.isNotEmpty) pieces.add(acc[seed % acc.length]);
+
+    bool isNeutralColor(String name) {
+      final low = name.toLowerCase();
+      return low.contains('black') ||
+          low.contains('white') ||
+          low.contains('navy') ||
+          low.contains('grey') ||
+          low.contains('gray') ||
+          low.contains('cream') ||
+          low.contains('beige') ||
+          low.contains('charcoal') ||
+          low.contains('stone') ||
+          low.contains('tan');
+    }
+
+    int colorHarmonyScore(GarmentModel a, GarmentModel b) {
+      if (a.primaryColor.toLowerCase() == b.primaryColor.toLowerCase()) return 1;
+      if (isNeutralColor(a.primaryColor) || isNeutralColor(b.primaryColor)) return 4;
+      return 2;
+    }
+
+    final candidates = <({int score, List<GarmentModel> pieces})>[];
+
+    if (tops.isNotEmpty && bottoms.isNotEmpty) {
+      for (final top in tops) {
+        for (final bottom in bottoms) {
+          final shoe = shoes.isNotEmpty
+              ? (List<GarmentModel>.from(shoes)..sort((a, b) => scorePiece(b).compareTo(scorePiece(a)))).first
+              : null;
+          final list = <GarmentModel>[top, bottom, ?shoe];
+          if (outer.isNotEmpty && !hotWeather) {
+            final bestOuter = (List<GarmentModel>.from(outer)
+                  ..sort((a, b) => (scorePiece(b) + colorHarmonyScore(b, top))
+                      .compareTo(scorePiece(a) + colorHarmonyScore(a, top))))
+                .first;
+            if (coldWeather || (top.formality >= 3 && bestOuter.formality >= 3)) {
+              list.add(bestOuter);
+            }
+          }
+          if (acc.isNotEmpty) {
+            list.add(acc[_pairingSeed % acc.length]);
+          }
+          final totalScore = scorePiece(top) + scorePiece(bottom) + colorHarmonyScore(top, bottom);
+          candidates.add((score: totalScore, pieces: list));
+        }
+      }
+    }
+
+    if (onePieces.isNotEmpty) {
+      for (final op in onePieces) {
+        final shoe = shoes.isNotEmpty ? shoes[_pairingSeed % shoes.length] : null;
+        final list = <GarmentModel>[op, ?shoe];
+        if (acc.isNotEmpty) list.add(acc[_pairingSeed % acc.length]);
+        candidates.add((score: scorePiece(op) + 4, pieces: list));
+      }
+    }
+
+    candidates.sort((a, b) => b.score.compareTo(a.score));
+    final poolSize = math.min(candidates.length, 6);
+    final seed = _pairingSeed++;
+    final chosen = candidates.isNotEmpty ? candidates[seed % math.max(1, poolSize)].pieces : <GarmentModel>[];
+
+    final reasonText = aiFallbackUsed
+        ? (isAr
+            ? 'تنسيق محلي ذكي وفوري بناءً على ألوان دولابك والطقس ($occasion) بدون انتظار السيرفر.'
+            : 'Fast smart local match tuned to your closet palette & weather ($occasion).')
+        : (isAr
+            ? 'تنسيق متناسق من دولابك لمناسبة $occasion.'
+            : 'Curated look from your closet for $occasion.');
 
     return _buildFlatLayOutfit(
       name: isAr ? 'طقم منسق لك' : 'Tailored Look',
       occasion: occasion,
-      reason: isAr
-          ? 'تنسيق متكامل من قطع دولابك — سجّل دخولك لاستخدام تنسيق Gemini بالذكاء الاصطناعي.'
-          : 'Curated pairing from your closet — sign in for Gemini AI styling.',
+      reason: reasonText,
       weather: weather,
-      pieces: pieces,
+      pieces: chosen,
       isAi: false,
     );
   }
 
-  int _safeDiv(int v) => v < 1 ? 1 : v;
+  int _targetFormality(String occasion) {
+    final low = occasion.toLowerCase();
+    if (low.contains('formal') || low.contains('wedding') || low.contains('فرح') || low.contains('رسمي')) {
+      return 5;
+    }
+    if (low.contains('office') || low.contains('work') || low.contains('شغل') || low.contains('اجتماع')) {
+      return 4;
+    }
+    return 2;
+  }
 
   OutfitModel _buildFlatLayOutfit({
     required String name,
@@ -236,6 +346,7 @@ class _StylistScreenState extends ConsumerState<StylistScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    ref.watch(garmentsStreamProvider);
     final savedOutfits = ref.watch(outfitsStreamProvider).value ?? const [];
     final forecasts = ref.watch(weatherForecastProvider).value ?? const [];
     final isAr = ref.watch(preferencesProvider).locale.languageCode == 'ar';

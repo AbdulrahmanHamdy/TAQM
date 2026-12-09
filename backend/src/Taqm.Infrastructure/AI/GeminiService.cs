@@ -667,9 +667,12 @@ public class GeminiService : IGeminiService
 
     private async Task<JsonElement> SendJsonAcrossModelsAsync(IReadOnlyList<string> models, object payload, CancellationToken cancellationToken)
     {
-        var delaysMs = new[] { 400, 1000 };
         var bodyJson = JsonSerializer.Serialize(payload);
         var lastStatus = 503;
+
+        using var budgetCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budgetCts.CancelAfter(TimeSpan.FromSeconds(14));
+        var budgetToken = budgetCts.Token;
 
         var startIdx = _apiKeys.Count > 0
             ? Math.Abs(Interlocked.Increment(ref _roundRobinIndex)) % _apiKeys.Count
@@ -680,85 +683,81 @@ public class GeminiService : IGeminiService
 
         var now = DateTime.UtcNow;
 
-        foreach (var ignoreCooldown in new[] { false, true })
+        foreach (var modelName in models)
         {
             foreach (var apiKey in orderedKeys)
             {
-                if (!ignoreCooldown && _cooldowns.TryGetValue($"KEY::{apiKey}", out var keyBlockedUntil) && keyBlockedUntil > now)
+                if (budgetToken.IsCancellationRequested) break;
+
+                if (_cooldowns.TryGetValue($"KEY::{apiKey}", out var keyBlockedUntil) && keyBlockedUntil > now)
                     continue;
 
-                foreach (var modelName in models)
+                var pairKey = $"{modelName}::{apiKey}";
+                if (_cooldowns.TryGetValue(pairKey, out var blockedUntil) && blockedUntil > now)
+                    continue;
+
+                var endpoint = $"{_baseUrl}/models/{modelName}:generateContent";
+                using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+                request.Headers.Add("x-goog-api-key", apiKey);
+                request.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
+
+                using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(budgetToken);
+                attemptCts.CancelAfter(TimeSpan.FromSeconds(6));
+
+                HttpResponseMessage response;
+                try
                 {
-                    var pairKey = $"{modelName}::{apiKey}";
-                    if (!ignoreCooldown && _cooldowns.TryGetValue(pairKey, out var blockedUntil) && blockedUntil > now)
-                        continue;
+                    response = await _http.SendAsync(request, attemptCts.Token);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    _cooldowns[pairKey] = DateTime.UtcNow.AddMinutes(1);
+                    _logger.LogWarning("Gemini {Model} timed out after 6s; rotating immediately.", modelName);
+                    lastStatus = 504;
+                    continue;
+                }
+                catch (HttpRequestException ex)
+                {
+                    _logger.LogWarning(ex, "HTTP error calling Gemini {Model}; rotating immediately.", modelName);
+                    lastStatus = 503;
+                    continue;
+                }
 
-                    var endpoint = $"{_baseUrl}/models/{modelName}:generateContent";
+                if (response.IsSuccessStatusCode)
+                    return await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
 
-                    for (var attempt = 0; attempt <= delaysMs.Length; attempt++)
-                    {
-                        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-                        request.Headers.Add("x-goog-api-key", apiKey);
-                        request.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
+                lastStatus = (int)response.StatusCode;
 
-                        HttpResponseMessage response;
-                        try
-                        {
-                            response = await _http.SendAsync(request, cancellationToken);
-                        }
-                        catch (HttpRequestException ex) when (attempt < delaysMs.Length)
-                        {
-                            _logger.LogWarning(ex, "Transient HTTP error calling Gemini (attempt {Attempt}).", attempt + 1);
-                            await Task.Delay(delaysMs[attempt], cancellationToken);
-                            continue;
-                        }
-                        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested && attempt < delaysMs.Length)
-                        {
-                            _logger.LogWarning(ex, "Timeout calling Gemini (attempt {Attempt}).", attempt + 1);
-                            await Task.Delay(delaysMs[attempt], cancellationToken);
-                            continue;
-                        }
+                if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                {
+                    _cooldowns[pairKey] = DateTime.UtcNow.AddMinutes(5);
+                    _logger.LogWarning("Gemini {Model} hit rate/quota limit (429); rotating immediately.", modelName);
+                    continue;
+                }
 
-                        if (response.IsSuccessStatusCode)
-                            return await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                {
+                    _cooldowns[pairKey] = DateTime.UtcNow.AddHours(12);
+                    _logger.LogWarning("Gemini model {Model} unavailable on current key (404); rotating.", modelName);
+                    continue;
+                }
 
-                        lastStatus = (int)response.StatusCode;
+                if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                {
+                    _cooldowns[$"KEY::{apiKey}"] = DateTime.UtcNow.AddMinutes(30);
+                    _logger.LogWarning("Gemini key rejected ({StatusCode}); rotating to next key.", lastStatus);
+                    continue;
+                }
 
-                        if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                        {
-                            _cooldowns[pairKey] = DateTime.UtcNow.AddMinutes(5);
-                            _logger.LogWarning("Gemini {Model} hit rate/quota limit (429); rotating immediately.", modelName);
-                            break;
-                        }
-
-                        if (response.StatusCode == HttpStatusCode.NotFound)
-                        {
-                            _cooldowns[pairKey] = DateTime.UtcNow.AddHours(12);
-                            _logger.LogWarning("Gemini model {Model} unavailable on current key (404); switching model/key.", modelName);
-                            break;
-                        }
-
-                        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                        {
-                            _cooldowns[$"KEY::{apiKey}"] = DateTime.UtcNow.AddMinutes(30);
-                            _logger.LogWarning("Gemini key rejected ({StatusCode}); rotating to next key.", lastStatus);
-                            break;
-                        }
-
-                        if (lastStatus >= 500 && attempt < delaysMs.Length)
-                        {
-                            await Task.Delay(delaysMs[attempt], cancellationToken);
-                            continue;
-                        }
-
-                        break;
-                    }
+                if (lastStatus >= 500)
+                {
+                    _cooldowns[pairKey] = DateTime.UtcNow.AddMinutes(1);
+                    _logger.LogWarning("Gemini {Model} returned {StatusCode}; rotating immediately.", modelName, lastStatus);
+                    continue;
                 }
             }
 
-            // If every key/model was in cooldown during the fast pass, do not fail immediately without trying once if needed,
-            // except avoid hammering 404/401 keys twice unnecessarily.
-            if (ignoreCooldown) break;
+            if (budgetToken.IsCancellationRequested) break;
         }
 
         if (lastStatus == (int)HttpStatusCode.TooManyRequests)

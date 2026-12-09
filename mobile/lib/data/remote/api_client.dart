@@ -354,6 +354,10 @@ class TaqmApiClient {
     try {
       final resp = await dio.post<Map<String, dynamic>>(
         '/outfits/generate',
+        options: Options(
+          sendTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 16),
+        ),
         data: {
           'occasion': occasion,
           'weatherSummary': weatherSummary,

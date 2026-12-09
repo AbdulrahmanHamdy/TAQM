@@ -68,7 +68,7 @@ public class OutfitService : IOutfitService
             cancellationToken: cancellationToken);
 
         var validation = _validator.Validate(rawFirst, closetById);
-        if (!validation.IsValid)
+        if (validation.ValidOutfits.Count == 0)
         {
             var hint = "Previous attempt failed validation: " + string.Join("; ", validation.Errors)
                 + ". Return ONLY valid IDs from the provided closet JSON, ensuring each outfit has (Top + Bottom or OnePiece) AND Shoes.";
