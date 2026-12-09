@@ -146,7 +146,7 @@ abstract class AppLocalizations {
   /// No description provided for @closetEmptySubtitle.
   ///
   /// In ar, this message translates to:
-  /// **'صوّر أي قطعة من هدومك وهنقص الخلفية ونرتبلك بياناتها تلقائي.'**
+  /// **'صوّر أي قطعة لإضافتها.'**
   String get closetEmptySubtitle;
 
   /// No description provided for @addPiece.
@@ -356,7 +356,7 @@ abstract class AppLocalizations {
   /// No description provided for @stylistSubtitle.
   ///
   /// In ar, this message translates to:
-  /// **'احكيلي المناسبة أو المود والطقس، وهنطلّعلك طقم متناسق في المرة من دولابك الفعلي.'**
+  /// **'اختر المناسبة ليظهر طقمك.'**
   String get stylistSubtitle;
 
   /// No description provided for @occasionLabel.
@@ -578,7 +578,7 @@ abstract class AppLocalizations {
   /// No description provided for @signInSubtitle.
   ///
   /// In ar, this message translates to:
-  /// **'سجّل دخولك عشان تزامن دولابك وتستخدم المصمم الذكي.'**
+  /// **'سجّل دخولك لمزامنة دولابك.'**
   String get signInSubtitle;
 
   /// No description provided for @email.
@@ -692,7 +692,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiPrivacyNotice.
   ///
   /// In ar, this message translates to:
-  /// **'عند استخدام التحليل أو اقتراح الأطقم بالذكاء الاصطناعي، يتم إرسال صورة القطعة أو بيانات دولابك بأمان لخدمة Google Gemini عبر خادم طقم فقط، مع مسح بيانات الموقع (EXIF) من الصور تلقائياً.'**
+  /// **'تُعالج الصور بأمان مع إزالة بيانات الموقع تلقائياً.'**
   String get aiPrivacyNotice;
 
   /// No description provided for @privacyPolicyTitle.
@@ -788,7 +788,7 @@ abstract class AppLocalizations {
   /// No description provided for @fitCheckCardSubtitle.
   ///
   /// In ar, this message translates to:
-  /// **'قيّم تنسيق لبسك واقتراحات تطوير من دولابك الفعلي'**
+  /// **'تقييم اللبس وبدائل من دولابك'**
   String get fitCheckCardSubtitle;
 
   /// No description provided for @batchUploadTitle.
@@ -950,13 +950,13 @@ abstract class AppLocalizations {
   /// No description provided for @fitCheckIntroSubtitle.
   ///
   /// In ar, this message translates to:
-  /// **'تحليل هادئ لتناسق الألوان وملاءمة المناسبة، مع بدائل حقيقية من دولابك لو حابب تطور الطقم.'**
+  /// **'تقييم سريع مع بدائل من دولابك.'**
   String get fitCheckIntroSubtitle;
 
   /// No description provided for @fitCheckPrivacyBanner.
   ///
   /// In ar, this message translates to:
-  /// **'خصوصيتك أولاً: صور فحص اللبس تُحلل بأمان في الذاكرة ولا يتم حفظها نهائياً.'**
+  /// **'الصور تُحلل فوراً ولا يتم حفظها.'**
   String get fitCheckPrivacyBanner;
 
   /// No description provided for @occasionOptional.
@@ -1124,7 +1124,7 @@ abstract class AppLocalizations {
   /// No description provided for @clothingStudioSubtitle.
   ///
   /// In ar, this message translates to:
-  /// **'عزل الخلفية مجاناً على جهازك مع تحسين الإضاءة والحدة وحفظ PNG شفاف.'**
+  /// **'عزل الخلفية مجاناً مع فلاتر وتصدير PNG.'**
   String get clothingStudioSubtitle;
 
   /// No description provided for @studioFreeOnDeviceBadge.
@@ -1304,7 +1304,7 @@ abstract class AppLocalizations {
   /// No description provided for @studioGalleryEmpty.
   ///
   /// In ar, this message translates to:
-  /// **'لا توجد صور محفوظة بعد. التقط أو اختر أي قطعة ملابس بالاعلى.'**
+  /// **'لا توجد صور محفوظة بعد.'**
   String get studioGalleryEmpty;
 
   /// No description provided for @studioDeleteConfirm.

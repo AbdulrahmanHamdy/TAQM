@@ -20,6 +20,7 @@ import 'package:taqm_mobile/data/services/sync_service.dart';
 import 'package:taqm_mobile/features/closet/presentation/closet_screen.dart';
 import 'package:taqm_mobile/features/fit_check/presentation/fit_check_screen.dart';
 import 'package:taqm_mobile/features/home/presentation/home_screen.dart';
+import 'package:taqm_mobile/features/splash/presentation/splash_screen.dart';
 import 'package:taqm_mobile/features/studio/presentation/clothing_studio_screen.dart';
 import 'package:taqm_mobile/features/stylist/presentation/stylist_screen.dart';
 import 'package:taqm_mobile/l10n/app_localizations.dart';
@@ -571,6 +572,59 @@ void main() {
 
       expect(find.text('طقم منسق لك'), findsOneWidget);
       expect(find.byType(FlatLayOutfitView), findsOneWidget);
+    });
+
+    testWidgets('SplashScreen renders brand crest & HomeScreen theme toggle switches dark/light mode', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith(_TestGuestAuthNotifier.new),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            theme: TaqmTheme.light(),
+            darkTheme: TaqmTheme.dark(),
+            themeMode: ThemeMode.dark,
+            home: const SplashScreen(),
+          ),
+        ),
+      );
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('طقم'), findsOneWidget);
+      // Advance past the 950ms splash timer safely without routing error in standalone MaterialApp
+      await tester.pump(const Duration(seconds: 1));
+
+      final container = ProviderContainer(
+        overrides: [
+          garmentsStreamProvider.overrideWith((_) => Stream.value(const <GarmentModel>[])),
+          outfitsStreamProvider.overrideWith((_) => Stream.value(const <OutfitModel>[])),
+          wearLogsStreamProvider.overrideWith((_) => Stream.value(const <WearLogModel>[])),
+          weatherForecastProvider.overrideWith((_) async => const []),
+          pendingMutationsCountProvider.overrideWith((_) => Stream.value(0)),
+          isOnlineProvider.overrideWith((_) => Stream.value(true)),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            theme: TaqmTheme.light(),
+            home: const HomeScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.dark_mode_outlined));
+      await tester.pump();
+      expect(container.read(preferencesProvider).themeMode, ThemeMode.dark);
     });
   });
 }

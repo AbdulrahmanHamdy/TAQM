@@ -34,8 +34,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get closetEmptyTitle => 'الدولاب مستني أول قطعة';
 
   @override
-  String get closetEmptySubtitle =>
-      'صوّر أي قطعة من هدومك وهنقص الخلفية ونرتبلك بياناتها تلقائي.';
+  String get closetEmptySubtitle => 'صوّر أي قطعة لإضافتها.';
 
   @override
   String get addPiece => 'أضف قطعة';
@@ -140,8 +139,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get stylistTitle => 'ابنيلي طقم';
 
   @override
-  String get stylistSubtitle =>
-      'احكيلي المناسبة أو المود والطقس، وهنطلّعلك طقم متناسق في المرة من دولابك الفعلي.';
+  String get stylistSubtitle => 'اختر المناسبة ليظهر طقمك.';
 
   @override
   String get occasionLabel => 'رايح فين النهاردة؟';
@@ -259,8 +257,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get signInTitle => 'أهلاً بك في مشغل طقم';
 
   @override
-  String get signInSubtitle =>
-      'سجّل دخولك عشان تزامن دولابك وتستخدم المصمم الذكي.';
+  String get signInSubtitle => 'سجّل دخولك لمزامنة دولابك.';
 
   @override
   String get email => 'البريد الإلكتروني';
@@ -319,7 +316,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get aiPrivacyNotice =>
-      'عند استخدام التحليل أو اقتراح الأطقم بالذكاء الاصطناعي، يتم إرسال صورة القطعة أو بيانات دولابك بأمان لخدمة Google Gemini عبر خادم طقم فقط، مع مسح بيانات الموقع (EXIF) من الصور تلقائياً.';
+      'تُعالج الصور بأمان مع إزالة بيانات الموقع تلقائياً.';
 
   @override
   String get privacyPolicyTitle => 'الخصوصية والشروط';
@@ -370,8 +367,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fitCheckCardTitle => 'فحص الإطلالة الذكي';
 
   @override
-  String get fitCheckCardSubtitle =>
-      'قيّم تنسيق لبسك واقتراحات تطوير من دولابك الفعلي';
+  String get fitCheckCardSubtitle => 'تقييم اللبس وبدائل من دولابك';
 
   @override
   String get batchUploadTitle => 'إضافة قطع';
@@ -457,12 +453,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fitCheckIntroTitle => 'فحص الإطلالة بالذكاء الاصطناعي';
 
   @override
-  String get fitCheckIntroSubtitle =>
-      'تحليل هادئ لتناسق الألوان وملاءمة المناسبة، مع بدائل حقيقية من دولابك لو حابب تطور الطقم.';
+  String get fitCheckIntroSubtitle => 'تقييم سريع مع بدائل من دولابك.';
 
   @override
-  String get fitCheckPrivacyBanner =>
-      'خصوصيتك أولاً: صور فحص اللبس تُحلل بأمان في الذاكرة ولا يتم حفظها نهائياً.';
+  String get fitCheckPrivacyBanner => 'الصور تُحلل فوراً ولا يتم حفظها.';
 
   @override
   String get occasionOptional => 'المناسبة (اختياري)';
@@ -549,7 +543,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get clothingStudioSubtitle =>
-      'عزل الخلفية مجاناً على جهازك مع تحسين الإضاءة والحدة وحفظ PNG شفاف.';
+      'عزل الخلفية مجاناً مع فلاتر وتصدير PNG.';
 
   @override
   String get studioFreeOnDeviceBadge => 'مجاني 100% على جهازك';
@@ -641,8 +635,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get studioGalleryTitle => 'معرض الاستوديو المحفوظ';
 
   @override
-  String get studioGalleryEmpty =>
-      'لا توجد صور محفوظة بعد. التقط أو اختر أي قطعة ملابس بالاعلى.';
+  String get studioGalleryEmpty => 'لا توجد صور محفوظة بعد.';
 
   @override
   String get studioDeleteConfirm =>

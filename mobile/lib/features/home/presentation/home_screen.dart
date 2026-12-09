@@ -35,15 +35,9 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Row(
           children: [
-            const TaqmBrandCrest(size: 34),
+            const TaqmBrandCrest(size: 32),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.appTitle, style: Theme.of(context).textTheme.headlineMedium),
-                Text(l10n.tagline, style: Theme.of(context).textTheme.labelSmall),
-              ],
-            ),
+            Text(l10n.appTitle, style: Theme.of(context).textTheme.headlineMedium),
           ],
         ),
         actions: [
@@ -56,6 +50,17 @@ class HomeScreen extends ConsumerWidget {
                 child: const Icon(Icons.sync_rounded),
               ),
             ),
+          IconButton(
+            tooltip: l10n.themeLabel,
+            icon: Icon(
+              Theme.of(context).brightness == Brightness.dark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+            ),
+            onPressed: () => ref
+                .read(preferencesProvider.notifier)
+                .toggleDarkMode(Theme.of(context).brightness),
+          ),
           IconButton(
             tooltip: l10n.diaryTitle,
             icon: const Icon(Icons.menu_book_outlined),

@@ -34,8 +34,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get closetEmptyTitle => 'Your atelier rack is waiting';
 
   @override
-  String get closetEmptySubtitle =>
-      'Snap or pick any piece — we cut out the background and tag fabric & color automatically.';
+  String get closetEmptySubtitle => 'Snap or pick a piece to add it.';
 
   @override
   String get addPiece => 'Add Piece';
@@ -140,8 +139,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stylistTitle => 'Build Me an Outfit';
 
   @override
-  String get stylistSubtitle =>
-      'Describe the occasion or mood and weather — get 1 tailored flat-lay outfit built strictly from pieces you own.';
+  String get stylistSubtitle => 'Pick an occasion to style 1 outfit.';
 
   @override
   String get occasionLabel => 'Where are you heading?';
@@ -261,8 +259,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInTitle => 'Welcome to TAQM Atelier';
 
   @override
-  String get signInSubtitle =>
-      'Sign in to sync your wardrobe across devices and unlock AI styling.';
+  String get signInSubtitle => 'Sign in to sync your wardrobe.';
 
   @override
   String get email => 'Email';
@@ -321,7 +318,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiPrivacyNotice =>
-      'When using AI garment tagging or outfit generation, garment photos and closet metadata are securely processed by Google Gemini via TAQM\'s backend only. EXIF location data is automatically stripped on upload.';
+      'Photos are processed securely with EXIF metadata removed.';
 
   @override
   String get privacyPolicyTitle => 'Privacy & Terms';
@@ -372,8 +369,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fitCheckCardTitle => 'Fit Check AI';
 
   @override
-  String get fitCheckCardSubtitle =>
-      'Analyze your look & swap with pieces from your closet';
+  String get fitCheckCardSubtitle => 'Outfit check & closet upgrades';
 
   @override
   String get batchUploadTitle => 'Add Pieces';
@@ -459,12 +455,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fitCheckIntroTitle => 'Personal AI Fit Check';
 
   @override
-  String get fitCheckIntroSubtitle =>
-      'Get calm, styling-focused feedback on color balance & occasion fit, plus real upgrades from your wardrobe.';
+  String get fitCheckIntroSubtitle => 'Quick styling score & wardrobe swaps.';
 
   @override
   String get fitCheckPrivacyBanner =>
-      'Privacy first: Fit Check photos are analyzed securely in memory and never permanently stored.';
+      'Photos are analyzed in memory and never stored.';
 
   @override
   String get occasionOptional => 'Occasion (Optional)';
@@ -553,7 +548,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clothingStudioSubtitle =>
-      'On-device cutout, lighting balance, crisp fabric details & transparent PNG export.';
+      'Free cutout, studio filters & PNG export.';
 
   @override
   String get studioFreeOnDeviceBadge => '100% Free On-Device';
@@ -645,8 +640,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studioGalleryTitle => 'Saved Studio Gallery';
 
   @override
-  String get studioGalleryEmpty =>
-      'No saved studio cutouts yet. Capture or pick any clothing piece above.';
+  String get studioGalleryEmpty => 'No saved studio cutouts yet.';
 
   @override
   String get studioDeleteConfirm =>

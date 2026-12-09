@@ -223,37 +223,25 @@ class _FitCheckScreenState extends ConsumerState<FitCheckScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 48),
         children: [
-          // 1. Introduction & Privacy Assurance
+          // 1. Compact Header & Privacy Chip
           PaperPatternCard(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l10n.fitCheckIntroTitle, style: Theme.of(context).textTheme.headlineMedium),
+                Text(l10n.fitCheckIntroTitle, style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 6),
-                Text(
-                  l10n.fitCheckIntroSubtitle,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: cs.secondaryContainer.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.verified_user_outlined, size: 18, color: TaqmColors.softBlueAccent),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l10n.fitCheckPrivacyBanner,
-                          style: Theme.of(context).textTheme.labelMedium,
-                        ),
+                Row(
+                  children: [
+                    const Icon(Icons.verified_user_outlined, size: 15, color: TaqmColors.softBlueAccent),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        l10n.fitCheckPrivacyBanner,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
             ),

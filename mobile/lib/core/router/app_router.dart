@@ -8,24 +8,35 @@ import 'package:taqm_mobile/features/fit_check/presentation/fit_check_screen.dar
 import 'package:taqm_mobile/features/home/presentation/home_screen.dart';
 import 'package:taqm_mobile/features/planner/presentation/week_planner_screen.dart';
 import 'package:taqm_mobile/features/profile/presentation/atelier_profile_screen.dart';
+import 'package:taqm_mobile/features/splash/presentation/splash_screen.dart';
 import 'package:taqm_mobile/features/studio/presentation/clothing_studio_screen.dart';
 import 'package:taqm_mobile/features/stylist/presentation/stylist_screen.dart';
 import 'package:taqm_mobile/l10n/app_localizations.dart';
 import 'package:taqm_mobile/providers/app_providers.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final auth = ref.watch(authProvider);
+  final authNotifier = ValueNotifier<AuthSessionState>(ref.read(authProvider));
+  ref.listen<AuthSessionState>(authProvider, (_, next) => authNotifier.value = next);
+  ref.onDispose(authNotifier.dispose);
 
   return GoRouter(
-    initialLocation: '/home',
+    initialLocation: '/splash',
+    refreshListenable: authNotifier,
     redirect: (context, state) {
+      final auth = authNotifier.value;
       if (!auth.initialized) return null;
-      final onAuth = state.matchedLocation == '/auth';
+      final loc = state.matchedLocation;
+      if (loc == '/splash') return null;
+      final onAuth = loc == '/auth';
       if (!auth.canEnterApp && !onAuth) return '/auth';
       if (auth.canEnterApp && onAuth) return '/home';
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (_, _) => const SplashScreen(),
+      ),
       GoRoute(
         path: '/auth',
         builder: (_, _) => const AuthScreen(),

@@ -497,11 +497,6 @@ class _ClothingStudioScreenState extends ConsumerState<ClothingStudioScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  l10n.studioLimitationNote,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
               ],
             ),
           ),

@@ -171,6 +171,11 @@ class AppPreferencesNotifier extends Notifier<AppPreferencesState> {
     await prefs.setString(_themeKey, val);
   }
 
+  Future<void> toggleDarkMode(Brightness currentBrightness) async {
+    final next = currentBrightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark;
+    await setThemeMode(next);
+  }
+
   Future<void> setCity(CityPreset city) async {
     state = state.copyWith(city: city);
     final prefs = await SharedPreferences.getInstance();

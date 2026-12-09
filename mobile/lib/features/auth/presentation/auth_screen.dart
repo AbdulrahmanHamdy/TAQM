@@ -64,15 +64,32 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const TaqmBrandCrest(size: 56, useFullCrest: true),
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          final next = prefs.locale.languageCode == 'ar'
-                              ? const Locale('en')
-                              : const Locale('ar');
-                          ref.read(preferencesProvider.notifier).setLocale(next);
-                        },
-                        icon: const Icon(Icons.translate_rounded, size: 18),
-                        label: Text(prefs.locale.languageCode == 'ar' ? 'English' : 'العربية'),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: l10n.themeLabel,
+                            onPressed: () => ref
+                                .read(preferencesProvider.notifier)
+                                .toggleDarkMode(Theme.of(context).brightness),
+                            icon: Icon(
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? Icons.light_mode_outlined
+                                  : Icons.dark_mode_outlined,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              final next = prefs.locale.languageCode == 'ar'
+                                  ? const Locale('en')
+                                  : const Locale('ar');
+                              ref.read(preferencesProvider.notifier).setLocale(next);
+                            },
+                            icon: const Icon(Icons.translate_rounded, size: 18),
+                            label: Text(prefs.locale.languageCode == 'ar' ? 'English' : 'العربية'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -186,12 +203,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    l10n.aiPrivacyNotice,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelSmall,
                   ),
                 ],
               ),
